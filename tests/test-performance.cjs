@@ -71,3 +71,4 @@ const { schema } = require('../lib/order-admin');
   console.error(error);
   process.exitCode = 1;
 });
+

@@ -1,7 +1,6 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const ExcelJS = require('exceljs');
 const nodemailer = require('nodemailer');
 const multer = require('multer');
 const db = require('./db');
@@ -377,7 +376,7 @@ app.post('/api/courier/dockets/upload', authCourier, upload.single('file'), asyn
   try {
     if (!req.file) return res.status(400).json({ ok: false, message: 'No file data provided.' });
     const buf = req.file.buffer;
-    const workbook = new ExcelJS.Workbook();
+    const workbook = new (require('exceljs').Workbook)();
     await workbook.xlsx.load(buf);
     const sheet = workbook.worksheets[0];
     if (!sheet) return res.status(400).json({ ok: false, message: 'Excel sheet is empty.' });
@@ -521,7 +520,7 @@ app.get('/api/admin/enquiries', auth, async (req, res) => {
 app.get('/api/admin/download', auth, async (req, res) => {
   try {
     const rows = await db.getSubmissions();
-    const workbook = new ExcelJS.Workbook();
+    const workbook = new (require('exceljs').Workbook)();
     const worksheet = workbook.addWorksheet('Submissions');
     worksheet.columns = COLUMNS;
     worksheet.getRow(1).font = { bold: true };
@@ -549,6 +548,8 @@ app.get('/api/stock', async (req, res) => {
     if (!Number.isSafeInteger(offset) || offset < 0)
       return res.status(400).json({ ok: false, message: 'Invalid stock page.' });
     const snapshotToken = snapshot.revision || snapshot.version;
+    if (!offset && snapshotToken && req.query.ifSnapshot === snapshotToken)
+      return res.json({ ok: true, unchanged: true, snapshotToken });
     if (req.query.snapshot && req.query.snapshot !== snapshotToken)
       return res
         .status(409)
@@ -577,6 +578,17 @@ function stockSecret() {
 function stockSign(payload) {
   return crypto.createHmac('sha256', stockSecret()).update(payload).digest('base64url');
 }
+async function verifyAdditionalAdmin(username, password) {
+  let accounts;
+  try { accounts = JSON.parse(process.env.ADDITIONAL_ADMIN_ACCOUNTS || '[]'); }
+  catch { return false; }
+  if (!Array.isArray(accounts) || password.length > 128) return false;
+  const account = accounts.find(item => item && item.username === username);
+  if (!account || !/^[0-9a-f]{32}$/i.test(account.salt || '') || !/^[0-9a-f]{128}$/i.test(account.hash || '')) return false;
+  const actual = await new Promise((resolve, reject) => crypto.scrypt(password, Buffer.from(account.salt, 'hex'), 64, (error, key) => error ? reject(error) : resolve(key)));
+  const expected = Buffer.from(account.hash, 'hex');
+  return crypto.timingSafeEqual(actual, expected);
+}
 async function stockAuth(req, res, next) {
   const secret = stockSecret();
   if (!secret)
@@ -603,31 +615,35 @@ async function stockAuth(req, res, next) {
       return next();
     }
     if (data.scope !== 'stock-upload-login' || !Number.isFinite(data.exp) || Date.now() > data.exp) throw new Error();
-    req.adminUser = 'mukul';
+    req.adminUser = typeof data.user === 'string' && /^[a-z0-9._-]{1,40}$/i.test(data.user) ? data.user : 'mukul';
     return next();
   } catch {
     res.status(401).json({ ok: false, message: 'Enter the stock upload password to continue.' });
   }
 }
-app.post('/api/stock/login', (req, res) => {
+app.post('/api/stock/login', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const secret = stockSecret();
   if (!secret)
     return res.status(503).json({ ok: false, message: 'Stock upload password is not configured.' });
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
   const actual = crypto
     .createHash('sha256')
-    .update(String(req.body?.password || ''))
+    .update(password)
     .digest();
   const expected = crypto.createHash('sha256').update(secret).digest();
-  if (
-    String(req.body?.username || '').trim() !== 'mukul' ||
-    !crypto.timingSafeEqual(actual, expected)
-  )
+  let allowed = username === 'mukul' && crypto.timingSafeEqual(actual, expected);
+  if (!allowed && username !== 'mukul') {
+    try { allowed = await verifyAdditionalAdmin(username, password); }
+    catch { return res.status(503).json({ok:false,message:'Admin login is temporarily unavailable.'}); }
+  }
+  if (!allowed)
     return res
       .status(401)
       .json({ ok: false, message: 'Incorrect username or password. Please try again.' });
   const payload = Buffer.from(
-    JSON.stringify({ scope: 'stock-upload-login', exp: Date.now() + 30 * 60 * 1000 })
+    JSON.stringify({ scope: 'stock-upload-login', user: username, exp: Date.now() + 30 * 60 * 1000 })
   ).toString('base64url');
   res.json({ ok: true, token: payload + '.' + stockSign(payload) });
 });

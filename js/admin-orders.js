@@ -8,7 +8,7 @@
       .replace(/^(pmbjk|pmjbk|pmbi)/i, '');
   let authEpoch = 0;
   const employeeMode = new URLSearchParams(location.search).get('employee') === '1';
-  let employeeSections = [];
+  let employeeSections = []; 
   function validSession(value) {
     try {
       const data = JSON.parse(atob(value.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
@@ -19,7 +19,7 @@
   }
   let token = '',
     page = 1,
-    overdueOnly = false, pendingOnly = false,
+    overdueOnly = false, pendingOnly = false, reminderOnly = false,
     orderEmployees = [],
     orderEmployeesAvailable = false,
     busy = false;
@@ -71,7 +71,7 @@
     $('employee-admin-reports').replaceChildren();
     priorityData = null; prioritySeq++; $('priority-results').replaceChildren(); $('priority-chart').replaceChildren(); $('priority-message').textContent = '';
     docketPriorityData = null; docketPrioritySeq++; $('docket-priority-results').replaceChildren(); $('docket-priority-chart').replaceChildren(); $('docket-priority-message').textContent = '';
-    EmployeeProgress.clear();
+    window.EmployeeProgress?.clear();
     $('employee-create').reset();
     $('docket-record-message').textContent = '';
     $('docket-record-date').innerHTML = '<option value="">All dates</option>';
@@ -89,7 +89,7 @@
     $('login-error').textContent = '';
     $('panel').hidden = true;
     $('logout').hidden = true;
-    page = 1; overdueOnly = false; pendingOnly = false; orderEmployees = []; $('dashboard-overdue').hidden = true;
+    page = 1; overdueOnly = false; pendingOnly = false; reminderOnly = false; orderEmployees = []; $('dashboard-overdue').hidden = true;
     $('orders').replaceChildren();
     $('manage-stock-results').replaceChildren();
     managedStock = null;
@@ -173,15 +173,37 @@
     $('login-password-toggle').setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
     $('login-password-toggle').setAttribute('aria-pressed', String(visible));
   };
+  function pendingAge(timestamp) {
+    const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+    if (minutes < 60) return minutes + ' min';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + ' hr';
+    const days = Math.floor(hours / 24), remaining = hours % 24;
+    return days + (days === 1 ? ' day' : ' days') + (remaining ? ' ' + remaining + ' hr' : '');
+  }
+  function pendingAgeBadge(order) {
+    if (!['New', 'Accepted', 'Challan Ready', 'Under Packing', 'Packed'].includes(order.status) || !order.created_at) return '';
+    const timestamp = new Date(order.created_at).getTime();
+    if (!Number.isFinite(timestamp)) return '';
+    return '<span class="order-age' + (Date.now() - timestamp >= 86400000 ? ' order-age-aged' : '') + '" data-order-age="' + timestamp + '" title="Time since order was placed">Pending · ' + pendingAge(timestamp) + '</span>';
+  }
+  setInterval(() => {
+    if (!token || document.hidden) return;
+    document.querySelectorAll('[data-order-age]').forEach(badge => {
+      const timestamp = Number(badge.dataset.orderAge);
+      if (Number.isFinite(timestamp)) { badge.textContent = 'Pending · ' + pendingAge(timestamp); badge.classList.toggle('order-age-aged', Date.now() - timestamp >= 86400000); }
+    });
+  }, 60000);
   function workflowControls(o) {
-    if (employeeMode) return '<div class="workflow-summary"><span>' + esc(o.priority || 'Normal') + ' priority</span><span>Assigned: ' + esc(o.employee_name || '') + '</span>' + (Number(o.overdue) === 1 ? '<span class="workflow-overdue">Overdue · 24+ hours</span>' : '') + '</div>';
+    const age = pendingAgeBadge(o);
+    if (employeeMode) return '<div class="workflow-summary">' + age + '<span>' + esc(o.priority || 'Normal') + ' priority</span><span>Assigned: ' + esc(o.employee_name || '') + '</span>' + (Number(o.overdue) === 1 ? '<span class="workflow-overdue">Overdue · 24+ hours</span>' : '') + '</div>';
     const current = String(o.employee_id || ''), employees = orderEmployees.filter(e => e.active);
     const options = employees.map(e => '<option value="' + esc(e.id) + '"' + (String(e.id) === current ? ' selected' : '') + '>' + esc(e.name) + '</option>').join('');
     const former = current && !employees.some(e => String(e.id) === current) ? '<option value="' + esc(current) + '" selected disabled>' + esc(o.employee_name || 'Employee') + ' (inactive)</option>' : '';
     const priority = ['High', 'Normal', 'Low'].includes(o.priority) ? o.priority : 'Normal';
     const overdue = Number(o.overdue) === 1;
     const employeeDisabled = orderEmployeesAvailable ? '' : ' disabled';
-    return '<div class="workflow-summary"><span class="workflow-priority priority-' + priority.toLowerCase() + '">' + priority + ' priority</span><span>Assigned: ' + esc(o.employee_name || 'Unassigned') + '</span>' + (overdue ? '<span class="workflow-overdue">Overdue · 24+ hours in ' + esc(o.status) + '</span>' : '') + '</div><div class="workflow-fields"><label>Assign employee<select data-workflow-employee' + employeeDisabled + '><option value="">Unassigned</option>' + former + options + '</select></label><label>Priority<select data-workflow-priority>' + ['High','Normal','Low'].map(p => '<option' + (p === priority ? ' selected' : '') + '>' + p + '</option>').join('') + '</select></label><button type="button" data-workflow-save' + employeeDisabled + '>Save</button></div>' + (orderEmployeesAvailable ? '' : '<small class="workflow-warning">Employee list unavailable. Refresh orders to retry.</small>');
+    return '<div class="workflow-summary">' + age + '<span class="workflow-priority priority-' + priority.toLowerCase() + '">' + priority + ' priority</span><span>Assigned: ' + esc(o.employee_name || 'Unassigned') + '</span>' + (overdue ? '<span class="workflow-overdue">Overdue · 24+ hours in ' + esc(o.status) + '</span>' : '') + '</div><div class="workflow-fields"><label>Assign employee<select data-workflow-employee' + employeeDisabled + '><option value="">Unassigned</option>' + former + options + '</select></label><label>Priority<select data-workflow-priority>' + ['High','Normal','Low'].map(p => '<option' + (p === priority ? ' selected' : '') + '>' + p + '</option>').join('') + '</select></label><button type="button" data-workflow-save' + employeeDisabled + '>Save</button></div>' + (orderEmployeesAvailable ? '' : '<small class="workflow-warning">Employee list unavailable. Refresh orders to retry.</small>');
   }
   function card(o) {
     const transitions = {
@@ -194,8 +216,8 @@
     };
     const next = transitions[o.status];
     const cancellation = ['New', 'Accepted', 'Challan Ready', 'Under Packing', 'Packed'].includes(o.status);
-    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Sr. No. ${esc(o.serialNumber ?? "—")} · Store <button type="button" class="store-history-link" data-store-history="${esc(displayStoreCode(o.storeCode))}">${esc(displayStoreCode(o.storeCode))}</button></h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><div class="order-items"><table><thead><tr><th>DC</th><th>Order quantity</th></tr></thead><tbody>${o.items.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.quantity)}</td></tr>`).join('')}</tbody></table></div><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket || o.courier ? `<p>Dispatch: ${esc([o.courier, o.docket].filter(Boolean).join(' · '))}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
-    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Store ${esc(displayStoreCode(o.storeCode))}</h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><div class="order-items"><table><thead><tr><th>DC</th><th>Order quantity</th></tr></thead><tbody>${o.items.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.quantity)}</td></tr>`).join('')}</tbody></table></div><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket ? `<p>Dispatch: ${esc(o.courier)} · ${esc(o.docket)}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
+    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Sr. No. ${esc(o.serialNumber ?? "—")} · Store <button type="button" class="store-history-link" data-store-history="${esc(displayStoreCode(o.storeCode))}">${esc(displayStoreCode(o.storeCode))}</button></h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket || o.courier ? `<p>Dispatch: ${esc([o.courier, o.docket].filter(Boolean).join(' · '))}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
+    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Store ${esc(displayStoreCode(o.storeCode))}</h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket ? `<p>Dispatch: ${esc(o.courier)} · ${esc(o.docket)}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
   }
   async function load() {
     if (!token || busy) return;
@@ -203,31 +225,48 @@
     $('refresh').disabled = true;
     $('dashboard-overdue').disabled = true;
     $('orders-page-size').disabled = true;
+    $('assignment-filter').disabled = true;
     message('Loading orders…');
     try {
-      const out = await request(
+      const ordersRequest = request(
         '/api/admin/orders?page=' +
           page +
           '&limit=' + $('orders-page-size').value +
           '&overdue=' + (overdueOnly ? '1' : '0') +
           '&pending=' + (pendingOnly ? '1' : '0') +
+          '&reminder=' + (reminderOnly ? '1' : '0') +
+          '&summary=1' +
+          '&excludeCancelled=1' +
+          '&excludeDelivered=1' +
+          '&assignment=' + encodeURIComponent(employeeMode ? '' : $('assignment-filter').value) +
           '&status=' +
           encodeURIComponent($('status-filter').value) +
           '&q=' +
           encodeURIComponent($('search').value.trim())
       );
-      const employeeData = employeeMode ? null : await request('/api/admin/employees').catch(() => null);
+      const employeeRequest = employeeMode ? Promise.resolve(null) : request('/api/admin/employees').catch(() => null);
+      const [out, employeeData] = await Promise.all([ordersRequest, employeeRequest]);
       orderEmployeesAvailable = Array.isArray(employeeData?.employees);
       orderEmployees = orderEmployeesAvailable ? employeeData.employees : [];
+      if (!employeeMode && orderEmployeesAvailable) {
+        const filter = $('assignment-filter'), selected = filter.value;
+        filter.innerHTML = '<option value="">All employees</option><option value="unassigned">Unassigned</option>' + orderEmployees.map(e => '<option value="' + esc(e.id) + '">' + esc(e.name) + (e.active ? '' : ' (inactive)') + '</option>').join('');
+        filter.value = selected;
+        const assignee = $('bulk-assignee'), chosen = assignee.value;
+        assignee.innerHTML = '<option value="">Choose employee</option><option value="unassigned">Unassigned</option>' + orderEmployees.filter(e => e.active).map(e => '<option value="' + esc(e.id) + '">' + esc(e.name) + '</option>').join('');
+        assignee.value = chosen;
+      }
+      if (!employeeMode) { $('assignment-filter').disabled = !orderEmployeesAvailable; $('bulk-assignee').disabled = !orderEmployeesAvailable; }
       if (!token) return;
       const overdueButton = $('dashboard-overdue');
       overdueButton.hidden = false; overdueButton.textContent = 'Overdue orders (24+ hours): ' + (Number(out.overdueTotal) || 0) + ' · View orders →';
-      $('orders-active-filter').hidden = !pendingOnly && !overdueOnly;
-      $('orders-active-filter').textContent = overdueOnly ? 'Showing overdue orders. Select the overdue tile again to clear.' : pendingOnly ? 'Showing orders pending dispatch. Select a status or refresh the page to clear.' : '';
-      $('stats').innerHTML = states
+      $('orders-active-filter').hidden = !pendingOnly && !overdueOnly && !reminderOnly;
+      $('orders-active-filter').textContent = reminderOnly ? 'Showing orders pending 24+ hours since placement. Select All to clear.' : overdueOnly ? 'Showing overdue orders. Select the overdue tile again to clear.' : pendingOnly ? 'Showing orders pending dispatch. Select a status or refresh the page to clear.' : '';
+      const allCount = out.stats.reduce((total, row) => total + (['Cancelled', 'Delivered'].includes(row.status) ? 0 : Number(row.count) || 0), 0);
+      $('stats').innerHTML = '<button type="button" class="orders-stat" data-order-filter="" aria-pressed="' + (!$('status-filter').value && !pendingOnly && !overdueOnly && !reminderOnly) + '"><span>All</span><strong>' + allCount + '</strong></button>' + states
         .map(
           (status) =>
-            `<button type="button" class="orders-stat" data-order-filter="${status}" aria-pressed="${$('status-filter').value === status}"><span>${status}</span><strong>${out.stats.find((r) => r.status === status)?.count || 0}</strong></button>`
+            `<button type="button" class="orders-stat" data-order-filter="${status}" aria-pressed="${!pendingOnly && !overdueOnly && !reminderOnly && $('status-filter').value === status}"><span>${status}</span><strong>${out.stats.find((r) => r.status === status)?.count || 0}</strong></button>`
         )
         .join('') + '<button type="button" class="orders-stat overdue-stat" data-overdue-filter aria-pressed="' + overdueOnly + '"><span>Overdue · 24+ hours</span><strong>' + (Number(out.overdueTotal) || 0) + '</strong></button>';
       visibleOrders.clear();
@@ -252,31 +291,35 @@
       $('refresh').disabled = false;
       $('dashboard-overdue').disabled = false;
       $('orders-page-size').disabled = false;
+      $('assignment-filter').disabled = employeeMode || !orderEmployeesAvailable;
     }
   }
   $('orders-page-size').onchange = () => { page = 1; selectedOrders.clear(); syncSelection(); load(); };
   $('refresh').onclick = async () => {
     await Promise.all([load(), (!employeeMode || employeeSections.includes('dashboard')) ? loadInsights() : Promise.resolve()]);
   };
-  $('dashboard-overdue').onclick = () => { pendingOnly = false; overdueOnly = true; page = 1; $('search').value = ''; $('status-filter').value = ''; selectedOrders.clear(); syncSelection(); selectAdminView('orders'); load(); };
+  $('dashboard-overdue').onclick = () => { reminderOnly = false; pendingOnly = false; overdueOnly = true; page = 1; $('search').value = ''; $('status-filter').value = ''; selectedOrders.clear(); syncSelection(); selectAdminView('orders'); load(); };
   $('stats').addEventListener('click', (event) => {
     const overdue = event.target.closest('[data-overdue-filter]');
-    if (overdue && !busy && !bulkUpdating) { overdueOnly = !overdueOnly; pendingOnly = false; $('status-filter').value = ''; page = 1; selectedOrders.clear(); syncSelection(); load(); return; }
+    if (overdue && !busy && !bulkUpdating) { overdueOnly = !overdueOnly; pendingOnly = false; reminderOnly = false; $('status-filter').value = ''; page = 1; selectedOrders.clear(); syncSelection(); load(); return; }
     const button = event.target.closest('[data-order-filter]');
     if (!button || busy || bulkUpdating) return;
-    overdueOnly = false; pendingOnly = false;
+    overdueOnly = false; pendingOnly = false; reminderOnly = false;
     const status = button.dataset.orderFilter;
-    $('status-filter').value = $('status-filter').value === status ? '' : status;
+    $('status-filter').value = status;
     page = 1;
     selectedOrders.clear();
     syncSelection();
     load();
   });
   $('status-filter').onchange = () => {
-    pendingOnly = false; overdueOnly = false;
+    pendingOnly = false; overdueOnly = false; reminderOnly = false;
     page = 1;
+    selectedOrders.clear(); syncSelection();
     load();
   };
+  $('assignment-filter').onchange = () => { page = 1; selectedOrders.clear(); syncSelection(); load(); };
+  $('bulk-assignee').onchange = () => syncSelection();
   let timer;
   $('search').oninput = () => {
     clearTimeout(timer);
@@ -346,6 +389,7 @@
     const boxes = [...document.querySelectorAll('[data-select-order]')];
     $('bulk-count').textContent = selectedOrders.size + ' selected';
     $('bulk-update').disabled = busy || bulkUpdating || !selectedOrders.size;
+    $('bulk-assign').disabled = busy || bulkUpdating || !selectedOrders.size || !orderEmployeesAvailable || !$('bulk-assignee').value;
     $('bulk-clear').disabled = busy || !selectedOrders.size;
     $('bulk-select-all').checked =
       boxes.length > 0 && boxes.every((input) => selectedOrders.has(input.dataset.selectOrder));
@@ -380,6 +424,19 @@
     selectedOrders.clear();
     document.querySelectorAll('[data-select-order]').forEach((input) => (input.checked = false));
     syncSelection();
+  };
+  $('bulk-assign').onclick = async () => {
+    if (busy || bulkUpdating || !selectedOrders.size || !$('bulk-assignee').value) return;
+    const employeeId = $('bulk-assignee').value === 'unassigned' ? '' : $('bulk-assignee').value;
+    const orderIds = [...selectedOrders];
+    busy = true; bulkUpdating = true; syncSelection();
+    $('bulk-assign').setAttribute('aria-busy','true');
+    try {
+      const result = await request('/api/admin/orders/bulk-assign', {method:'POST',body:JSON.stringify({orderIds,employeeId})});
+      selectedOrders.clear(); busy = false; bulkUpdating = false;
+      await load(); message(result.message);
+    } catch (error) { message(error.message, true); }
+    finally { busy = false; bulkUpdating = false; $('bulk-assign').removeAttribute('aria-busy'); syncSelection(); }
   };
   $('bulk-update').onclick = async () => {
     if (busy || bulkUpdating || !selectedOrders.size) return;
@@ -1040,42 +1097,43 @@
   $('docket-priority-jump').onsubmit = event => { event.preventDefault(); if (!event.currentTarget.elements.page.reportValidity()) return; docketPriorityPage = Number(event.currentTarget.elements.page.value); renderDocketPriority(); };
   let reorderRows = [], reorderPage = 1, customerRows = [], customerPage = 1, featureSeq = 0, notificationBusy = false;
   const purchaseSelection = new Map();
+  let purchaseExporting = false;
   let reorderSort = 'recentDemand', reorderDirection = 'desc';
   function featureTable(headers, rows) { return '<div class="priority-table"><table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
   function renderFeaturePage(kind) {
     const isReorder = kind === 'reorder', rows = isReorder ? reorderRows : customerRows, size = Number($(kind + '-size').value), pages = Math.max(1, Math.ceil(rows.length / size));
     let page = isReorder ? reorderPage : customerPage; page = Math.min(Math.max(1, page), pages); if (isReorder) reorderPage = page; else customerPage = page;
     const sorted = isReorder ? rows.map((row,index) => ({row,index})).sort((a,b) => {
-      const valueOf = row => reorderSort === 'selected' ? Number(purchaseSelection.has(String(row.code))) : reorderSort === 'purchase' ? Number(purchaseSelection.get(String(row.code)) || 0) : row[reorderSort];
+      const valueOf = row => reorderSort === 'purchase' ? Number(purchaseSelection.get(String(row.code)) || 0) : row[reorderSort];
       const left = valueOf(a.row), right = valueOf(b.row);
-      const value = ['quantity','recentDemand','selected','purchase'].includes(reorderSort) ? Number(left || 0) - Number(right || 0) : String(left ?? '').localeCompare(String(right ?? ''), 'en', {numeric:true,sensitivity:'base'});
+      const value = ['quantity','recentDemand','purchase'].includes(reorderSort) ? Number(left || 0) - Number(right || 0) : String(left ?? '').localeCompare(String(right ?? ''), 'en', {numeric:true,sensitivity:'base'});
       return (reorderDirection === 'asc' ? value : -value) || a.index - b.index;
     }).map(item => item.row) : rows;
     const part = sorted.slice((page - 1) * size, page * size);
-    $(kind + '-results').innerHTML = !rows.length ? '<div class="medicine-state" role="status">No matching records found.</div>' : isReorder ? '<div class="priority-table"><table><thead><tr>' + [['selected','Select'],['code','DC'],['name','Medicine'],['quantity','Available'],['recentDemand','Ordered · 30 days'],['purchase','Purchase quantity']].map(([key,label]) => '<th scope="col" aria-sort="' + (reorderSort === key ? (reorderDirection === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-priority-sort="' + key + '">' + label + ' <span aria-hidden="true">' + (reorderSort === key ? (reorderDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>').join('') + '</tr></thead><tbody>' + part.map(r => '<tr><td><input type="checkbox" data-purchase-select="' + esc(r.code) + '" aria-label="Select ' + esc(r.name) + '"' + (purchaseSelection.has(String(r.code)) ? ' checked' : '') + '></td><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.quantity) + '</td><td>' + esc(r.recentDemand) + '</td><td><input class="purchase-quantity" type="number" min="1" step="1" inputmode="numeric" data-purchase-quantity="' + esc(r.code) + '" aria-label="Purchase quantity for ' + esc(r.name) + '" value="' + esc(purchaseSelection.get(String(r.code)) || '') + '"' + (purchaseSelection.has(String(r.code)) ? '' : ' disabled') + '></td></tr>').join('') + '</tbody></table></div>' : featureTable(['Order date · IST','Order reference','Current status','Items'],part.map(r => [new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),r.id,r.status,r.items]));
+    $(kind + '-results').innerHTML = !rows.length ? '<div class="medicine-state" role="status">No matching records found.</div>' : isReorder ? '<div class="priority-table"><table><thead><tr>' + [['code','DC'],['name','Medicine'],['quantity','Available'],['recentDemand','Ordered · 30 days'],['purchase','Purchase quantity']].map(([key,label]) => '<th scope="col" aria-sort="' + (reorderSort === key ? (reorderDirection === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-priority-sort="' + key + '">' + label + ' <span aria-hidden="true">' + (reorderSort === key ? (reorderDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>').join('') + '</tr></thead><tbody>' + part.map(r => '<tr><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.quantity) + '</td><td>' + esc(r.recentDemand) + '</td><td><input class="purchase-quantity" type="number" min="1" step="1" inputmode="numeric" data-purchase-quantity="' + esc(r.code) + '" aria-label="Purchase quantity for ' + esc(r.name) + '" value="' + esc(purchaseSelection.get(String(r.code)) || '') + '"></td></tr>').join('') + '</tbody></table></div>' : featureTable(['Order date · IST','Order reference','Current status','Items'],part.map(r => [new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),r.id,r.status,r.items]));
     $(kind + '-page').textContent = 'Page ' + page + ' of ' + pages + ' · ' + rows.length + ' records'; $(kind + '-prev').disabled = page <= 1; $(kind + '-next').disabled = page >= pages;
   }
-  async function loadReorder() { const seq = ++featureSeq, epoch = authEpoch; $('reorder-results').replaceChildren(); $('reorder-message').textContent = 'Loading suggestions…'; try { const d = await request('/api/admin/reorder-suggestions'); if (seq !== featureSeq || epoch !== authEpoch) return; reorderRows = d.items; const validCodes = new Set(reorderRows.map(row => String(row.code))); for(const code of purchaseSelection.keys()) if(!validCodes.has(code)) purchaseSelection.delete(code); reorderPage = 1; renderFeaturePage('reorder'); updatePurchaseControls(); $('reorder-message').textContent = reorderRows.length + ' low-stock medicines'; } catch(e) { if(epoch === authEpoch) $('reorder-message').textContent = e.message; } }
+  async function loadReorder() { const seq = ++featureSeq, epoch = authEpoch; reorderRows = []; updatePurchaseControls(); $('reorder-results').replaceChildren(); $('reorder-message').textContent = 'Loading suggestions…'; try { const d = await request('/api/admin/reorder-suggestions'); if (seq !== featureSeq || epoch !== authEpoch) return; reorderRows = d.items; const validCodes = new Set(reorderRows.map(row => String(row.code))); for(const code of purchaseSelection.keys()) if(!validCodes.has(code)) purchaseSelection.delete(code); reorderPage = 1; renderFeaturePage('reorder'); updatePurchaseControls(); $('reorder-message').textContent = reorderRows.length + ' low-stock medicines'; } catch(e) { if(seq === featureSeq && epoch === authEpoch) $('reorder-message').textContent = e.message; } }
   async function loadCustomer(store) { const seq = ++featureSeq, epoch = authEpoch; $('customer-history-results').replaceChildren(); $('customer-history-message').textContent = 'Loading history…'; try { const d = await request('/api/admin/customer-orders?' + new URLSearchParams({store})); if(seq !== featureSeq || epoch !== authEpoch) return; customerRows = d.items; customerPage = 1; renderFeaturePage('customer-history'); $('customer-history-message').textContent = 'Store ' + d.store + ' · ' + customerRows.length + ' orders'; } catch(e) { if(epoch === authEpoch) $('customer-history-message').textContent = e.message; } }
-  function updatePurchaseControls() { $('purchase-download').disabled = !purchaseSelection.size; $('purchase-clear').disabled = !purchaseSelection.size; $('purchase-message').textContent = purchaseSelection.size + ' selected · Enter a purchase quantity for each medicine.'; }
+  function updatePurchaseControls() { $('purchase-download').disabled = purchaseExporting || !reorderRows.length; $('purchase-clear').disabled = !purchaseSelection.size; $('purchase-message').textContent = purchaseSelection.size + (purchaseSelection.size === 1 ? ' medicine' : ' medicines') + ' with quantities · Download includes all suggestions; quantities are optional.'; }
   $('reorder-results').addEventListener('click', event => {
     const button = event.target.closest('[data-priority-sort]'); if (!button) return;
     const key = button.dataset.prioritySort;
-    reorderDirection = reorderSort === key ? (reorderDirection === 'asc' ? 'desc' : 'asc') : (['selected','purchase','recentDemand'].includes(key) ? 'desc' : 'asc');
+    reorderDirection = reorderSort === key ? (reorderDirection === 'asc' ? 'desc' : 'asc') : (['purchase','recentDemand'].includes(key) ? 'desc' : 'asc');
     reorderSort = key; reorderPage = 1; renderFeaturePage('reorder');
     $('reorder-results').querySelector('[data-priority-sort="' + key + '"]').focus();
   });
-  $('reorder-results').addEventListener('change', e => { const box = e.target.closest('[data-purchase-select]'); if(!box)return; const code = box.dataset.purchaseSelect; if(box.checked) purchaseSelection.set(code, ''); else purchaseSelection.delete(code); const quantity = box.closest('tr').querySelector('[data-purchase-quantity]'); quantity.disabled = !box.checked; if(!box.checked) quantity.value=''; updatePurchaseControls(); });
-  $('reorder-results').addEventListener('input', e => { const input=e.target.closest('[data-purchase-quantity]'); if(input && purchaseSelection.has(input.dataset.purchaseQuantity)) purchaseSelection.set(input.dataset.purchaseQuantity,input.value); });
+  $('reorder-results').addEventListener('input', e => { const input=e.target.closest('[data-purchase-quantity]'); if(!input)return; const code=input.dataset.purchaseQuantity; if(input.value !== '') purchaseSelection.set(code,input.value); else purchaseSelection.delete(code); updatePurchaseControls(); });
+  $('reorder-results').addEventListener('keydown', e => { if (e.target.matches('[data-purchase-quantity]') && ['ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault(); });
   $('purchase-clear').onclick = () => { purchaseSelection.clear(); renderFeaturePage('reorder'); updatePurchaseControls(); };
-  $('purchase-download').onclick = async () => { const chosen = reorderRows.filter(row => purchaseSelection.has(String(row.code))); if(chosen.length !== purchaseSelection.size || chosen.some(row => !/^[1-9]\d*$/.test(purchaseSelection.get(String(row.code)) || '') || !Number.isSafeInteger(Number(purchaseSelection.get(String(row.code)))))) { $('purchase-message').textContent = 'Enter a whole-number purchase quantity greater than zero for every selected medicine.'; return; } const button=$('purchase-download');button.disabled=true;try { await loadOrderExcel(); const book=new ExcelJS.Workbook(), sheet=book.addWorksheet('Purchase list'); sheet.columns=[{header:'DC',key:'code',width:18},{header:'Medicine',key:'name',width:58},{header:'Available quantity',key:'quantity',width:22},{header:'Ordered last 30 days',key:'recentDemand',width:24},{header:'Purchase quantity',key:'purchase',width:22}];chosen.forEach(row=>sheet.addRow({...row,purchase:Number(purchaseSelection.get(String(row.code)))}));sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];const bytes=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download='Purchase-List-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date())+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('purchase-message').textContent=chosen.length+' medicines exported.';} catch(error){$('purchase-message').textContent=error.message||'Purchase list could not be downloaded.'}finally{button.disabled=!purchaseSelection.size;} };
+  $('purchase-download').onclick = async () => { if (!reorderRows.length || purchaseExporting) return; const chosen = reorderRows.slice(); if([...purchaseSelection.values()].some(value => !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))) { $('purchase-message').textContent = 'Enter a whole-number purchase quantity greater than zero, or leave it blank.'; return; } purchaseExporting=true;updatePurchaseControls();try { await loadOrderExcel(); const book=new ExcelJS.Workbook(), sheet=book.addWorksheet('Purchase list'); sheet.columns=[{header:'DC',key:'code',width:18},{header:'Medicine',key:'name',width:58},{header:'Available quantity',key:'quantity',width:22},{header:'Ordered last 30 days',key:'recentDemand',width:24},{header:'Purchase quantity',key:'purchase',width:22}];chosen.forEach(row=>sheet.addRow({...row,purchase:purchaseSelection.has(String(row.code)) ? Number(purchaseSelection.get(String(row.code))) : null}));sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];const bytes=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download='Purchase-List-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date())+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('purchase-message').textContent=chosen.length+' medicines exported.';} catch(error){$('purchase-message').textContent=error.message||'Purchase list could not be downloaded.'}finally{purchaseExporting=false;$('purchase-download').disabled=!reorderRows.length;} };
   $('reorder-refresh').onclick = loadReorder;
   $('customer-history-form').onsubmit = e => { e.preventDefault(); loadCustomer(e.currentTarget.elements.store.value.trim()); };
   for (const kind of ['reorder','customer-history']) { $(kind + '-size').onchange = () => { if(kind === 'reorder') reorderPage = 1; else customerPage = 1; renderFeaturePage(kind); }; $(kind + '-prev').onclick = () => { if(kind === 'reorder') reorderPage--; else customerPage--; renderFeaturePage(kind); }; $(kind + '-next').onclick = () => { if(kind === 'reorder') reorderPage++; else customerPage++; renderFeaturePage(kind); }; }
   document.addEventListener('click', e => { const button = e.target.closest('[data-store-history]'); if(!button || !token) return; const store = button.dataset.storeHistory; $('customer-history-form').elements.store.value = store; selectAdminView('customer-history'); loadCustomer(store); });
   $('records-export-form').onsubmit = async e => { e.preventDefault(); const form=e.currentTarget, button=form.querySelector('button'), q=new URLSearchParams(new FormData(form)), status=$('records-export-message'); if(q.get('from') && q.get('to') && q.get('from') > q.get('to')) { status.textContent='From date must be before or equal to To date.'; return; } button.disabled=true; status.textContent='Preparing export…'; try { const d=await request('/api/admin/export-records?'+q); await loadOrderExcel(); const book=new ExcelJS.Workbook(), sheet=book.addWorksheet(q.get('type') === 'orders' ? 'Orders' : 'Dockets'); const columns=q.get('type')==='orders' ? [['date','Order date'],['store','Store code'],['mobile','Mobile'],['reference','Order reference'],['status','Status'],['courier','Courier'],['docket','Docket'],['itemCount','Item count']] : [['date','Dispatch date'],['store','Store code'],['owner','Owner'],['mobile','Mobile'],['docket','Docket'],['courier','Courier'],['tracking','Tracking'],['status','Status'],['boxes','Boxes'],['items','Items']]; sheet.columns=columns.map(([key,header])=>({key,header,width:22})); d.items.forEach(row=>sheet.addRow(row)); sheet.getRow(1).font={bold:true}; sheet.views=[{state:'frozen',ySplit:1}]; sheet.autoFilter={from:'A1',to:{row:1,column:columns.length}}; const bytes=await book.xlsx.writeBuffer(), url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), link=document.createElement('a'); link.href=url;link.download='Radhika-'+q.get('type')+'-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date())+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent=d.items.length+' records exported.'; } catch(error) { status.textContent=error.message; } finally {button.disabled=false;} };
-  async function refreshNotifications() { if (employeeMode || !token || notificationBusy || document.hidden) return; notificationBusy = true; const epoch=authEpoch; try { const d=await request('/api/admin/notification-summary'); if(epoch!==authEpoch)return; $('admin-notifications').hidden=false; for(const [key,value] of [['new',d.newOrders],['low',d.lowStock],['pending',d.pendingDispatch]]) document.querySelector('[data-notification="'+key+'"] span').textContent=Number(value)||0; $('notification-message').textContent=''; } catch(e) { if(epoch===authEpoch && token) { $('admin-notifications').hidden=false; document.querySelectorAll('#admin-notifications button span').forEach(span => span.textContent='—'); $('notification-message').textContent='Alerts unavailable. Refresh to retry.'; } } finally {notificationBusy=false;} }
-  $('admin-notifications').onclick = e => { const button=e.target.closest('[data-notification]'); if(!button)return; const kind=button.dataset.notification; if(kind==='low'){ selectAdminView('alerts'); if(!alertSettings)loadAlerts(); } else { overdueOnly=false;pendingOnly=kind==='pending';page=1;$('search').value='';$('status-filter').value=kind==='new'?'New':'';selectAdminView('orders');load(); } };
+  async function refreshNotifications() { if (employeeMode || !token || notificationBusy || document.hidden) return; notificationBusy = true; const epoch=authEpoch; try { const d=await request('/api/admin/notification-summary'); if(epoch!==authEpoch)return; $('admin-notifications').hidden=false; for(const [key,value] of [['new',d.newOrders],['low',d.lowStock],['pending',d.pendingDispatch],['reminder',d.pendingReminder]]) document.querySelector('[data-notification="'+key+'"] span').textContent=Number(value)||0; document.querySelector('[data-notification="reminder"]').classList.toggle('has-reminders', Number(d.pendingReminder) > 0); $('notification-message').textContent=''; } catch(e) { if(epoch===authEpoch && token) { $('admin-notifications').hidden=false; document.querySelectorAll('#admin-notifications button span').forEach(span => span.textContent='—'); $('notification-message').textContent='Alerts unavailable. Refresh to retry.'; } } finally {notificationBusy=false;} }
+  $('admin-notifications').onclick = e => { const button=e.target.closest('[data-notification]'); if(!button)return; const kind=button.dataset.notification; if(kind==='low'){ selectAdminView('alerts'); if(!alertSettings)loadAlerts(); } else { overdueOnly=false;pendingOnly=kind==='pending';reminderOnly=kind==='reminder';if(reminderOnly)$('assignment-filter').value='';page=1;$('search').value='';$('status-filter').value=kind==='new'?'New':'';selectAdminView('orders');load(); } };
   setInterval(refreshNotifications,60000);
   let reportSeq=0, dispatchData=null, dispatchPeriod='weekly', dispatchPage=1, dispatchSort='dispatched_at', dispatchDirection='desc';
   function renderDispatch() {
@@ -1123,6 +1181,20 @@
   async function loadWorkload() {const seq=++reportSeq,epoch=authEpoch;$('workload-message').textContent='Loading workload…';$('workload-results').replaceChildren();try{const d=await request('/api/admin/employee-workload');if(seq!==reportSeq||epoch!==authEpoch)return;workloadRows=d.items;$('workload-message').textContent=d.items.length+' employees / groups';renderWorkload()}catch(e){if(seq===reportSeq&&epoch===authEpoch)$('workload-message').textContent=e.message}}
   document.querySelectorAll('[data-dispatch-period]').forEach(button=>button.onclick=()=>{dispatchPeriod=button.dataset.dispatchPeriod;dispatchPage=1;document.querySelectorAll('[data-dispatch-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));renderDispatch()});
   $('dispatch-refresh').onclick=loadDispatch;$('workload-refresh').onclick=loadWorkload;$('dispatch-size').onchange=()=>{dispatchPage=1;renderDispatch()};$('dispatch-prev').onclick=()=>{dispatchPage--;renderDispatch()};$('dispatch-next').onclick=()=>{dispatchPage++;renderDispatch()};
+  const sectionScripts = new Map();
+  function loadSectionScript(path) {
+    if (!sectionScripts.has(path)) {
+      const pending = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = path;
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); reject(Error('Section could not load. Please try again.')); };
+        document.head.append(script);
+      }).catch(error => { sectionScripts.delete(path); throw error; });
+      sectionScripts.set(path, pending);
+    }
+    return sectionScripts.get(path);
+  }
   function selectAdminView(view) {
     if (employeeMode && !employeeSections.includes(view)) return;
     if (employeeMode && view === 'orders' && token) load();
@@ -1134,9 +1206,9 @@
     if (view === 'docket-priority' && token) loadDocketPriority();
     if (view === 'kendras' && token) loadAdminProfiles();
     if (view === 'demands' && token) loadAdminDemands();
-    if (view === 'operations' && token) loadOperations();
+    if (view === 'operations' && token) loadSectionScript('js/operations-view.js').then(() => { if (token && document.querySelector('[data-admin-view="operations"]').getAttribute('aria-pressed') === 'true') loadOperations(); }).catch(error => { $('operations-message').textContent = error.message; });
     if (view === 'dockets' && token) loadDocketRecords();
-    if ((view === 'employees' || view === 'employee-accounts') && token) EmployeeAdmin.load(request, view);
+    if ((view === 'employees' || view === 'employee-accounts') && token) Promise.all([loadSectionScript('js/employee-progress.js'), loadSectionScript('js/employee-admin.js')]).then(() => { if (token && document.querySelector('[data-admin-view="' + view + '"]').getAttribute('aria-pressed') === 'true') EmployeeAdmin.load(request, view); }).catch(error => { const box = $('admin-view-' + view); box.insertAdjacentText('beforeend', error.message); });
     if (view === 'stock' && token) loadManagedStock();
     if (view === 'alerts' && token && !alertSettings) loadAlerts();
     for (const name of ['dashboard', 'orders', 'priority', 'docket-priority', 'dispatch-report', 'employee-workload', 'reorder', 'customer-history', 'exports', 'alerts', 'operations', 'kendras', 'demands', 'stock', 'dockets', 'employees', 'employee-accounts'])
@@ -1803,6 +1875,24 @@
       button.disabled = false;
     }
   });
+  async function ensureOrderItems(order) {
+    if (Array.isArray(order.items)) return;
+    if (!order.itemsPromise) order.itemsPromise = request('/api/admin/orders/' + encodeURIComponent(order.id) + '/items').then(data => { order.items = data.items; }).finally(() => { delete order.itemsPromise; });
+    await order.itemsPromise;
+  }
+  $('orders').addEventListener('click', async (event) => {
+    const summary = event.target.closest('[data-order-items]');
+    if (!summary) return;
+    const content = summary.parentElement.querySelector('[data-order-items-content]');
+    if (content.dataset.loaded) return;
+    const order = visibleOrders.get(summary.dataset.orderItems);
+    if (!order) return;
+    content.textContent = 'Loading medicines…';
+    try { await ensureOrderItems(order); } catch (error) { content.textContent = error.message || 'Could not load medicines. Close and reopen to retry.'; return; }
+    if (!summary.isConnected) return;
+    content.innerHTML = '<table><thead><tr><th>DC</th><th>Order quantity</th></tr></thead><tbody>' + order.items.map(item => '<tr><td>' + esc(item.code) + '</td><td>' + esc(item.quantity) + '</td></tr>').join('') + '</tbody></table>';
+    content.dataset.loaded = 'true';
+  });
   $('orders').addEventListener('click', async (event) => {
     const summary = event.target.closest('[data-order-history]');
     if (!summary || !token) return;
@@ -1906,7 +1996,7 @@
     button.textContent = 'Preparing Excel…';
     button.setAttribute('aria-busy', 'true');
     try {
-      await loadOrderExcel();
+      await Promise.all([loadOrderExcel(), missing ? Promise.resolve() : ensureOrderItems(order)]);
       const bytes = await (
         missing
           ? OrderExcel.unavailableWorkbook(window.ExcelJS, order)

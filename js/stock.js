@@ -2,10 +2,12 @@
   'use strict';
   let records = [];
   let stockVersion = null;
+  let loadedSnapshotToken = null;
   let unavailableItems = [];
   let loading = true;
   const $ = (id) => document.getElementById(id),
-    money = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(n);
+    currencyFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }),
+    money = (n) => currencyFormatter.format(n);
   const esc = (s) =>
     String(s).replace(
       /[&<>"']/g,
@@ -52,8 +54,7 @@
   function filtered() {
     const q = $('stock-search').value.trim().toLowerCase(),
       group = $('stock-group').value;
-    return records
-      .filter(
+    const rows = records.filter(
         (r) =>
           (!group || r.group === group) &&
           (!favouritesOnly || favourites.has(r.id)) &&
@@ -62,10 +63,11 @@
               .join(' ')
               .toLowerCase()
               .includes(q))
-      )
-      .sort(
+      );
+    const ranks = q ? new Map(rows.map(row => [row, StockGrouping.searchRank(row, q)])) : null;
+    return rows.sort(
         (a, b) =>
-          StockGrouping.searchRank(a, q) - StockGrouping.searchRank(b, q) ||
+          (ranks ? ranks.get(a) - ranks.get(b) : 0) ||
           StockGrouping.compare(a, b, sortKey, direction)
       );
   }
@@ -265,9 +267,11 @@
     $('stock-selection-total').textContent = $('cart-total').textContent;
     syncSubmitState();
   }
+  let searchTimer;
   $('stock-search').addEventListener('input', () => {
     page = 1;
-    render();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(render, 120);
   });
   $('stock-group').addEventListener('change', () => {
     page = 1;
@@ -564,9 +568,16 @@
     loading = true;
     render();
     try {
-      const response = await fetch('/api/stock', { cache: 'no-store' });
+      const stockUrl = loadedSnapshotToken ? '/api/stock?ifSnapshot=' + encodeURIComponent(loadedSnapshotToken) : '/api/stock';
+      const response = await fetch(stockUrl, { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.message || 'Stock could not be loaded.');
+      if (data.unchanged) {
+        if (!loadedSnapshotToken || data.snapshotToken !== loadedSnapshotToken) throw new Error('Stock could not be verified.');
+        loading = false;
+        render();
+        return true;
+      }
       const allItems = Array.isArray(data.items) ? data.items : [];
       let nextOffset = data.nextOffset;
       while (nextOffset != null) {
@@ -581,6 +592,7 @@
         nextOffset = part.nextOffset;
       }
       data.items = allItems;
+      loadedSnapshotToken = data.snapshotToken || null;
       stockVersion = data.version;
       records = StockGrouping.merge(allItems).filter((r) => r.available > 0);
       save();
@@ -598,6 +610,7 @@
       $('medicine-total').textContent = new Set(records.map((r) => r.code)).size.toLocaleString(
         'en-IN'
       );
+      $('expiry-total').textContent = records.length.toLocaleString('en-IN');
       $('batch-total').textContent = (
         Array.isArray(data.items) ? data.items.length : 0
       ).toLocaleString('en-IN');

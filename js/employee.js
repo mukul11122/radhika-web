@@ -55,11 +55,11 @@
     return div;
   }
   function totals() {
-    for (const k of ['challan', 'packing', 'invoice'])
-      $('total-' + k).textContent = [...$('entries').querySelectorAll('[name="' + k + '"]')].reduce(
-        (n, e) => n + (Number(e.value) || 0),
-        0
-      );
+    const sums = { challan: 0, packing: 0, invoice: 0 };
+    $('entries').querySelectorAll('input[type="number"]').forEach((input) => {
+      if (Object.hasOwn(sums, input.name)) sums[input.name] += Number(input.value) || 0;
+    });
+    for (const k of Object.keys(sums)) $('total-' + k).textContent = sums[k];
     renderSummary();
   }
   function renderSummary() {

@@ -1457,3 +1457,15 @@ body[data-role="employee"] .bulk-toolbar, body[data-role="employee"] .bulk-order
 .priority-table th button[data-priority-sort] { padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
 .priority-table th button[data-priority-sort]:focus-visible { outline:2px solid #2858c8; outline-offset:3px; border-radius:2px; }
 .priority-table th button[data-priority-sort] span { margin-left:3px; color:#526e9f; }
+.order-age { display:inline-flex; align-items:center; padding:5px 9px; border:1px solid #d2e2f8; border-radius:6px; background:#f0f6ff; color:#285a9d; font-size:12px; font-weight:700; }
+.bulk-assignment { display:flex; align-items:end; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid #d5e2f5; }
+.bulk-assignment label { display:grid; gap:6px; min-width:220px; color:#263e60; font-size:12px; font-weight:650; }
+.bulk-assignment select { min-height:42px; padding:8px 10px; border:1px solid #ccd8e9; border-radius:7px; background:#fff; color:#203653; }
+.bulk-assignment button { min-height:42px; padding:9px 14px; border:1px solid #afc5ec; border-radius:7px; background:#fff; color:#2857aa; font-weight:700; cursor:pointer; }
+.bulk-assignment button:disabled { opacity:.5; cursor:not-allowed; }
+body[data-role="employee"] .assignment-filter { display:none !important; }
+@media(max-width:600px) { .bulk-assignment label { flex:1 1 100%; min-width:0; } }
+.admin-notifications button.pending-reminder.has-reminders { border-color:#edb285; background:#fff2e7; color:#9a3c0b; font-weight:700; }
+.order-age.order-age-aged { border-color:#edb285; background:#fff2e7; color:#9a3c0b; }
+.purchase-quantity { appearance:textfield; -moz-appearance:textfield; }
+.purchase-quantity::-webkit-inner-spin-button, .purchase-quantity::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }

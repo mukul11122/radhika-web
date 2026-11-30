@@ -68,10 +68,10 @@
           ><button type="button" data-admin-view="stock" aria-pressed="false">Manage Stock</button
           ><button type="button" data-admin-view="dockets" aria-pressed="false">Docket Records</button><button type="button" data-admin-view="employee-accounts" aria-pressed="false">Employee Accounts</button><button type="button" data-admin-view="employees" aria-pressed="false">Employee Reports</button><a href="stock-upload.html">↑ Upload Stock File</a>
         </nav>
-        <div id="admin-notifications" class="admin-notifications" aria-label="Admin notifications" hidden><strong>Alerts</strong><button type="button" data-notification="new">New orders: <span>—</span></button><button type="button" data-notification="low">Low stock: <span>—</span></button><button type="button" data-notification="pending">Pending dispatch: <span>—</span></button><small id="notification-message" role="status"></small></div>
+        <div id="admin-notifications" class="admin-notifications" aria-label="Admin notifications" hidden><strong>Alerts</strong><button type="button" data-notification="new">New orders: <span>—</span></button><button type="button" data-notification="low">Low stock: <span>—</span></button><button type="button" data-notification="pending">Pending dispatch: <span>—</span></button><button type="button" data-notification="reminder" class="pending-reminder">Pending 24+ hours: <span>—</span></button><small id="notification-message" role="status"></small></div>
         <section id="admin-view-dispatch-report" aria-label="Dispatch performance" hidden><section class="insights-card"><p class="priority-eyebrow">DISPATCH</p><h2>Dispatch performance</h2><p class="repeat-note">Orders dispatched in the selected period · on time within 24 hours of order placement · India time, week starts Monday.</p><div class="priority-toolbar"><div class="priority-periods"><button type="button" data-dispatch-period="weekly" aria-pressed="true">This week</button><button type="button" data-dispatch-period="monthly" aria-pressed="false">This month</button></div><button type="button" id="dispatch-refresh">Refresh</button></div><p id="dispatch-message" role="status"></p><div id="dispatch-summary" class="dispatch-summary"></div><div id="dispatch-results"></div><div class="docket-record-paging"><label>Rows per page<select id="dispatch-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="dispatch-prev">← Previous</button><span id="dispatch-page"></span><button type="button" id="dispatch-next">Next →</button></div></section></section>
         <section id="admin-view-employee-workload" aria-label="Employee workload" hidden><section class="insights-card"><p class="priority-eyebrow">TEAM MANAGEMENT</p><h2>Employee workload</h2><p class="repeat-note">Current assignments · Pending: New through Packed · Complete: Dispatched or Delivered. Cancelled orders are shown separately.</p><button type="button" id="workload-refresh">Refresh</button><p id="workload-message" role="status"></p><div id="workload-results"></div></section></section>
-        <section id="admin-view-reorder" aria-label="Reorder suggestions" hidden><section class="insights-card"><h2>Stock reorder suggestions</h2><p class="repeat-note">Low stock ≤ 50 · ordered quantity over the last 30 days · cancelled orders excluded. Ranked by recent demand.</p><button type="button" id="reorder-refresh">Refresh</button> <button type="button" id="purchase-download" disabled>↓ Download purchase list</button> <button type="button" id="purchase-clear" disabled>Clear selection</button><p id="purchase-message" role="status" aria-live="polite">Select medicines and enter purchase quantities.</p><p id="reorder-message" role="status"></p><div id="reorder-results"></div><div class="docket-record-paging" aria-label="Reorder suggestion pages"><label>Rows per page<select id="reorder-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="reorder-prev">← Previous</button><span id="reorder-page"></span><button type="button" id="reorder-next">Next →</button></div></section></section>
+        <section id="admin-view-reorder" aria-label="Reorder suggestions" hidden><section class="insights-card"><h2>Stock reorder suggestions</h2><p class="repeat-note">Low stock ≤ 50 · ordered quantity over the last 30 days · cancelled orders excluded. Ranked by recent demand.</p><button type="button" id="reorder-refresh">Refresh</button> <button type="button" id="purchase-download" disabled>↓ Download purchase list</button> <button type="button" id="purchase-clear" disabled>Clear quantities</button><p id="purchase-message" role="status" aria-live="polite">Download includes all suggestions; purchase quantities are optional.</p><p id="reorder-message" role="status"></p><div id="reorder-results"></div><div class="docket-record-paging" aria-label="Reorder suggestion pages"><label>Rows per page<select id="reorder-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="reorder-prev">← Previous</button><span id="reorder-page"></span><button type="button" id="reorder-next">Next →</button></div></section></section>
         <section id="admin-view-customer-history" aria-label="Customer order history" hidden><section class="insights-card"><h2>Customer order history</h2><p class="repeat-note">Orders and current status for the selected store.</p><form id="customer-history-form" class="docket-record-filters"><label>Store code<input name="store" maxlength="100" required placeholder="Enter store code"></label><button type="submit">View history</button></form><p id="customer-history-message" role="status"></p><div id="customer-history-results"></div><div class="docket-record-paging" aria-label="Customer order pages"><label>Rows per page<select id="customer-history-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="customer-history-prev">← Previous</button><span id="customer-history-page"></span><button type="button" id="customer-history-next">Next →</button></div></section></section>
         <section id="admin-view-exports" aria-label="Export records" hidden><section class="insights-card"><h2>Export orders and dockets</h2><p class="repeat-note">Download all records matching the selected filters.</p><form id="records-export-form" class="docket-record-filters"><label>Record type<select name="type"><option value="orders">Orders</option><option value="dockets">Dockets</option></select></label><label>Store code<input name="store" maxlength="100" placeholder="All stores"></label><label>Status<input name="status" maxlength="40" placeholder="All statuses"></label><label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label><button type="submit">↓ Download Excel</button></form><p id="records-export-message" role="status" aria-live="polite"></p></section></section>
         <section id="admin-view-priority" aria-label="Order Priority Online" hidden>
@@ -193,7 +193,7 @@
               ><button type="submit">Search</button>
             </form>
             <p id="admin-demand-message" role="status"></p>
-
+            
             <div id="admin-demands"></div>
             <div class="orders-paging"><div class="demand-page-settings"><label>Rows per page<select id="admin-demand-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label></div>
               <button id="admin-demand-previous" type="button">← Previous</button
@@ -216,7 +216,7 @@
               ><button type="submit">Search</button>
             </form>
             <p id="admin-profile-message" role="status" aria-live="polite"></p>
-
+            
             <div id="admin-profiles"></div>
             <div class="orders-paging"><div class="profile-page-settings"><label>Rows per page<select id="admin-profile-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label></div>
               <button id="admin-profile-previous" type="button">← Previous</button
@@ -253,7 +253,7 @@
                 type="search"
                 placeholder="DC or medicine name"
             /></label>
-
+            
             <div id="top-medicines" aria-busy="true">
               <div class="medicine-state" role="status">
                 <span class="medicine-spinner" aria-hidden="true"></span
@@ -334,7 +334,7 @@
                 placeholder="Store code, mobile or order reference" /></label
             ><label
               >Status<select id="status-filter">
-                <option value="">All statuses</option>
+                <option value="">All (excluding delivered and cancelled)</option>
                 <option>New</option>
                 <option>Accepted</option>
                 <option>Challan Ready</option>
@@ -344,6 +344,7 @@
                 <option>Delivered</option>
                 <option>Cancelled</option>
               </select></label
+            ><label class="assignment-filter">Assignment<select id="assignment-filter" disabled><option value="">All employees</option><option value="unassigned">Unassigned</option></select></label
             ><button id="refresh">Refresh orders</button>
           </section>
           <section class="bulk-toolbar" aria-label="Bulk order update">
@@ -372,6 +373,7 @@
                 ></textarea></label
               ><button id="bulk-update" class="orders-primary" disabled>Update Selected</button>
             </div>
+            <div class="bulk-assignment"><label>Assign selected orders to<select id="bulk-assignee" disabled><option value="">Choose employee</option><option value="unassigned">Unassigned</option></select></label><button id="bulk-assign" type="button" disabled>Assign selected</button></div>
             <p class="repeat-note">
               Select up to 30 orders on this page. Each order must follow its allowed next status.
               For dispatch, Courier and Docket number are optional on each selected Packed order.
@@ -449,9 +451,6 @@
     <script src="js/order-bulk.js"></script>
     <script src="js/order-excel.js"></script>
     <script src="js/dashboard-excel.js"></script>
-    <script src="js/operations-view.js"></script>
-    <script src="js/employee-progress.js"></script>
-    <script src="js/employee-admin.js"></script>
     <script src="js/admin-orders.js"></script>
   </body>
 </html>

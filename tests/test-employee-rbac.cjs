@@ -20,3 +20,4 @@ sections=[];assert.equal((await call('/api/admin/orders')).status,403);
 sections=['orders'];version=2;assert.equal((await call('/api/admin/orders')).status,401);
 version=1;active=0;assert.equal((await call('/api/admin/orders')).status,401);
 console.log('Employee access, assignment restriction and revocation passed (mock database).');}catch(e){console.error(e);process.exitCode=1}finally{server.close()}});
+

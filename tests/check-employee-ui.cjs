@@ -111,7 +111,7 @@ const { chromium } = require('@playwright/test'),
       await page.locator('#login-button').click();
       await page.locator('[data-admin-view=employee-accounts]').click();
       await page.locator('#admin-view-employee-accounts').waitFor({ state: 'visible' });
-      await page.getByText('Test Employee', { exact: true }).waitFor();
+      await page.locator('#admin-view-employee-accounts').getByText('Test Employee', { exact: true }).waitFor();
       assert.equal(await page.locator('#admin-view-employees').isVisible(), false);
       await page.locator('[data-admin-view=employees]').click();
       assert.equal(await page.locator('#admin-view-employee-accounts').isVisible(), false);

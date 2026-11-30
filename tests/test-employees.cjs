@@ -38,6 +38,10 @@ const pool = {
       return [[...[...employees.values()].filter((e) => e.username === a[0])]];
     if (sql.startsWith('SELECT id,username,name,active,session_version'))
       return [employees.has(a[0]) ? [employees.get(a[0])] : []];
+    if (sql.startsWith('SELECT e.name,e.active,e.session_version,r.entries')) {
+      const e = employees.get(a[1]);
+      return [e ? [{ ...e, entries: reports.get(a[1] + '|' + a[0]) || null }] : []];
+    }
     if (sql.startsWith('INSERT INTO employee_reports')) {
       reports.set(a[0] + '|' + a[1], a[2]);
       return [{}];

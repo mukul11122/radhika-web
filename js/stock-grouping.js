@@ -3,6 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StockGrouping = api;
 })(typeof window === 'undefined' ? this : window, function () {
+  const numericCollator = new Intl.Collator(undefined, { numeric: true });
   function expiryKey(value) {
     const s = String(value || '').trim();
     const m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})$/);
@@ -71,12 +72,10 @@
     if (sortKey === 'expiry') primary = compareExpiry(a, b);
     else if (typeof a[sortKey] === 'number') primary = a[sortKey] - b[sortKey];
     else
-      primary = String(a[sortKey] || '').localeCompare(String(b[sortKey] || ''), undefined, {
-        numeric: true,
-      });
+      primary = numericCollator.compare(String(a[sortKey] || ''), String(b[sortKey] || ''));
     return (
       direction * primary ||
-      String(a.code).localeCompare(String(b.code), undefined, { numeric: true }) ||
+      numericCollator.compare(String(a.code), String(b.code)) ||
       compareExpiry(a, b) ||
       String(a.batch || '').localeCompare(String(b.batch || ''))
     );

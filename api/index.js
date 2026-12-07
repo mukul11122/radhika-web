@@ -564,6 +564,10 @@ app.get('/api/stock', async (req, res) => {
       bytes += size;
     }
     const nextOffset = offset + items.length < snapshot.items.length ? offset + items.length : null;
+    if (req.query.compact === '1') {
+      const fields = [...new Set(items.flatMap(row => Object.keys(row)))];
+      return res.json({ ok: true, ...snapshot, fields, items: items.map(row => fields.map(key => row[key] ?? null)), snapshotToken, nextOffset });
+    }
     res.json({ ok: true, ...snapshot, items, snapshotToken, nextOffset });
   } catch (e) {
     console.error('[stock]', e.message);
@@ -648,6 +652,8 @@ app.post('/api/stock/login', async (req, res) => {
   res.json({ ok: true, token: payload + '.' + stockSign(payload) });
 });
 require('../lib/stock-large-upload').register(app, { db, stockAuth });
+require('../lib/new-stock').register(app, { db, stockAuth });
+require('../lib/stock-shortages').register(app, { db, stockAuth });
 require('../lib/order-admin').register(app, { db, stockAuth });
 require('../lib/stock-management').register(app, { db, stockAuth });
 require('../lib/order-insights').register(app, { db, stockAuth });
@@ -696,6 +702,20 @@ app.get('/api/admin/performance', stockAuth, async (req, res) => {
       'EXPLAIN SELECT id FROM stock_requests WHERE store_code=? AND BINARY store_code=BINARY ? ORDER BY created_at DESC,id DESC LIMIT 21',
       ['22167', '22167']
     );
+    let diagnosticPlans;
+    if (req.query.details === '1') {
+      const queries = {
+        orders: "EXPLAIN SELECT r.id,COALESCE(m.status,'New') AS status FROM stock_requests r LEFT JOIN order_management m ON m.request_id=r.id WHERE COALESCE(m.status,'New') NOT IN ('Cancelled','Delivered') ORDER BY r.created_at DESC,r.id DESC LIMIT 10",
+        overdue: "EXPLAIN SELECT COUNT(*) FROM stock_requests r LEFT JOIN order_management m ON m.request_id=r.id WHERE COALESCE(m.status,'New') IN ('New','Accepted','Challan Ready','Under Packing','Packed') AND COALESCE((SELECT MAX(e.created_at) FROM order_events e WHERE e.request_id=r.id AND e.status=COALESCE(m.status,'New')),r.created_at) <= CURRENT_TIMESTAMP - INTERVAL 24 HOUR",
+        workload: "EXPLAIN SELECT w.employee_id,COALESCE(m.status,'New') AS status,COUNT(*) FROM stock_requests r LEFT JOIN order_management m ON m.request_id=r.id LEFT JOIN order_workflow w ON w.request_id=r.id GROUP BY w.employee_id,COALESCE(m.status,'New')",
+        dispatch: "EXPLAIN SELECT r.id,(SELECT MIN(e.created_at) FROM order_events e WHERE e.request_id=r.id AND e.status='Dispatched') FROM stock_requests r LEFT JOIN order_management m ON m.request_id=r.id WHERE COALESCE(m.status,'New') IN ('Dispatched','Delivered')",
+      };
+      const entries = await Promise.all(Object.entries(queries).map(async ([name, sql]) => {
+        const [rows] = await pool.query(sql);
+        return [name, rows.map(row => ({ table: row.table, access: row.type, key: row.key, estimatedRows: row.rows, extra: row.Extra }))];
+      }));
+      diagnosticPlans = Object.fromEntries(entries);
+    }
     const hint = (process.env.DB_HOST || '').match(
       /(?:ap|eu|us|sa|ca|me|af)-(?:south|southeast|northeast|north|central|west|east)-?\d|(?:mum|bom|sin|sgp|fra|lon|nyc|blr|ams|sfo)\d/gi
     );
@@ -706,6 +726,7 @@ app.get('/api/admin/performance', stockAuth, async (req, res) => {
       orderHistoryIndex: plan[0]?.key || null,
       databaseRegionHint: hint,
       functionRegion: process.env.VERCEL_REGION || null,
+      ...(diagnosticPlans ? { diagnosticPlans } : {}),
     });
   } catch (e) {
     console.error('[performance]', e.message);
@@ -837,8 +858,9 @@ app.post('/api/stock/submit', async (req, res) => {
       try {
         if (!snapshots.length) throw new Error('No stock is available.');
         const receipt = [];
+        const previousSnapshot = JSON.parse(snapshots[0].payload);
         const next = require('../lib/stock-allocation').deductStock(
-          JSON.parse(snapshots[0].payload),
+          previousSnapshot,
           allocations,
           order.stockVersion,
           receipt
@@ -847,7 +869,7 @@ app.post('/api/stock/submit', async (req, res) => {
           JSON.stringify(next),
         ]);
         if (db.syncStockRows)
-          await db.syncStockRows(connection, next, JSON.parse(snapshots[0].payload));
+          await db.syncStockRows(connection, next, previousSnapshot);
         await connection.query('INSERT INTO stock_allocations (request_id) VALUES (?)', [id]);
         await require('../lib/order-admin').recordReservation(
           connection,

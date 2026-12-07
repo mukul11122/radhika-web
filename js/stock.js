@@ -1,10 +1,20 @@
 (() => {
   'use strict';
   let records = [];
+  const stockTotals = new Map();
   let stockVersion = null;
   let loadedSnapshotToken = null;
+  let cachedSnapshot = null;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem('radhika-stock-snapshot-v1') || 'null');
+    if (cached && typeof cached.snapshotToken === 'string' && cached.snapshotToken && Array.isArray(cached.items)) {
+      cachedSnapshot = cached;
+      loadedSnapshotToken = cached.snapshotToken;
+    }
+  } catch {}
   let unavailableItems = [];
   let loading = true;
+  let stockError = '';
   const $ = (id) => document.getElementById(id),
     currencyFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }),
     money = (n) => currencyFormatter.format(n);
@@ -51,25 +61,73 @@
       localStorage.setItem('radhika-stock-unavailable', JSON.stringify(unavailableItems));
     } catch {}
   }
+  let filteredCache = null, favouritesRevision = 0;
+  let showTop400 = false, top400Catalog = null, top400Loading = false, top400Error = '';
+  let coverage = null;
+  const searchText = new WeakMap();
+  function inventoryRows() {
+    if (!showTop400) return records;
+    if (!top400Catalog) return [];
+    if (coverage?.records === records && coverage.catalog === top400Catalog) return coverage.rows;
+    const available = records.filter(row => top400Catalog.has(String(row.code).trim()));
+    const unavailable = [];
+    for (const [code, name] of top400Catalog) {
+      if (!stockTotals.has(code)) unavailable.push({ code, name, available: 0, outOfStock: true });
+    }
+    const rows = [...available, ...unavailable];
+    coverage = { records, catalog: top400Catalog, rows };
+    return rows;
+  }
+
+  async function selectInventory(showCatalog) {
+    showTop400 = showCatalog;
+    page = 1;
+    $('all-stock-tab').setAttribute('aria-pressed', String(!showTop400));
+    $('top-400-tab').setAttribute('aria-pressed', String(showTop400));
+    $('inventory-label').textContent = showTop400 ? 'Top 400 List' : 'Available stock';
+    if (!showTop400 || top400Catalog || top400Loading) {
+      render();
+      return;
+    }
+    top400Loading = true;
+    top400Error = '';
+    render();
+    try {
+      const response = await fetch('assets/top-400.json');
+      if (!response.ok) throw Error('Top 400 list could not load.');
+      const items = await response.json();
+      top400Catalog = new Map(items.map(item => [item.code, item.name]));
+    } catch {
+      top400Error = 'Top 400 list could not load. Select the tab again to retry.';
+    } finally {
+      top400Loading = false;
+      if (showTop400) render();
+    }
+  }
+
   function filtered() {
     const q = $('stock-search').value.trim().toLowerCase(),
       group = $('stock-group').value;
-    const rows = records.filter(
+    const key = JSON.stringify([q, group, favouritesOnly, favouritesRevision, sortKey, direction, showTop400]);
+    if (filteredCache && filteredCache.records === records && filteredCache.catalog === top400Catalog && filteredCache.key === key)
+      return filteredCache.rows;
+    const rows = inventoryRows().filter(
         (r) =>
           (!group || r.group === group) &&
           (!favouritesOnly || favourites.has(r.id)) &&
-          (!q ||
-            [r.code, r.name, r.strength, r.batch, r.group, r.category]
-              .join(' ')
-              .toLowerCase()
-              .includes(q))
+          (!q || (() => {
+            if (!searchText.has(r)) searchText.set(r, [r.code, r.name, r.strength, r.batch, r.group, r.category].join(' ').toLowerCase());
+            return searchText.get(r).includes(q);
+          })())
       );
     const ranks = q ? new Map(rows.map(row => [row, StockGrouping.searchRank(row, q)])) : null;
-    return rows.sort(
+    rows.sort(
         (a, b) =>
           (ranks ? ranks.get(a) - ranks.get(b) : 0) ||
           StockGrouping.compare(a, b, sortKey, direction)
       );
+    filteredCache = { records, key, rows, catalog: top400Catalog };
+    return rows;
   }
   function emptyStockMessage() {
     let title = records.length
@@ -78,7 +136,10 @@
       detail = records.length
         ? 'Try another search or reset your filters.'
         : 'Uploaded stock will appear here.',
-      action = '<button type="button" data-show-all-stock>Clear search filters</button>';
+      action =
+        '<a href="kendra.html?medicine=' +
+        encodeURIComponent($('stock-search').value.trim()) +
+        '#demand">Register medicine demand</a>';
     if (favouritesOnly) {
       if (!favourites.size) {
         title = 'No favourite medicines yet.';
@@ -107,15 +168,27 @@
     );
   }
   let exporting = false;
+  function exportableRows() {
+    if (!showTop400) return records;
+    return records.filter(row => top400Catalog?.has(String(row.code).trim()));
+  }
+
+  function stockCoverage(total) {
+    const status = total === 0 ? "Out of stock" : total <= 50 ? "Low stock" : "In stock";
+    return '<small class="row-estimate">' + status + ' &middot; Total QTY ' + total.toLocaleString("en-IN") + "</small>";
+  }
+
   function render() {
-    $('stock-excel').disabled = loading || exporting || !records.length;
-    $('order-import').disabled = loading || exporting || submitting || !records.length;
-    document.querySelector('.stock-table-wrap').setAttribute('aria-busy', String(loading));
-    if (loading) {
-      $('record-count').textContent = '…';
-      $('result-summary').textContent = '';
-      $('stock-updated').textContent = 'Loading…';
-      $('stock-rows').innerHTML =
+    $('stock-excel').disabled = loading || exporting || !!stockError || !exportableRows().length;
+    $('order-import').disabled = loading || exporting || submitting || !!stockError || !records.length;
+    const listLoading = showTop400 && top400Loading;
+    document.querySelector('.stock-table-wrap').setAttribute('aria-busy', String(loading || listLoading));
+    if (loading || listLoading || stockError || (showTop400 && top400Error)) {
+      const error = stockError || (showTop400 ? top400Error : '');
+      $('record-count').textContent = error ? '' : '…';
+      $('result-summary').textContent = error;
+      if (loading) $('stock-updated').textContent = 'Loading…';
+      $('stock-rows').innerHTML = error ? '' :
         '<tr><td colspan="10"><div class="stock-loading" role="status" aria-label="Loading stock"><span class="stock-spinner" aria-hidden="true"></span><span class="stock-loading-message">Data is Loading, Please Wait</span></div></td></tr>';
       $('previous').disabled = true;
       $('next').disabled = true;
@@ -128,7 +201,7 @@
       pages = Math.max(1, Math.ceil(rows.length / size));
     page = Math.min(page, pages);
     const start = (page - 1) * size;
-    $('record-count').textContent = records.length;
+    $('record-count').textContent = showTop400 ? (top400Catalog?.size ?? '') : records.length;
     $('result-summary').textContent = rows.length
       ? `Showing ${start + 1}–${Math.min(start + size, rows.length)} of ${rows.length} stock records`
       : records.length
@@ -142,8 +215,10 @@
       rows
         .slice(start, start + size)
         .map(
-          (r) =>
-            `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.uom)}</td><td><div class="qty-control"><button type="button" data-qty-step="-1" aria-label="Decrease quantity for ${esc(r.name)}">−</button><input type="number" min="0" max="${r.available}" step="1" data-qty="${r.id}" value="${quantities[r.id] || ''}" placeholder="0" aria-label="Quantity for ${esc(r.name)}"><button type="button" data-qty-step="1" aria-label="Increase quantity for ${esc(r.name)}">+</button></div><small class="row-estimate" data-row-estimate="${r.id}" aria-live="polite">${quantities[r.id] ? (StockGrouping.total(r, quantities[r.id]) == null ? 'Confirm price' : 'Est. ' + money(StockGrouping.total(r, quantities[r.id]))) : ''}</small></td><td><button class="heart ${favourites.has(r.id) ? 'saved' : ''}" data-fav="${r.id}" aria-label="Favourite ${esc(r.name)}" aria-pressed="${favourites.has(r.id)}">${favourites.has(r.id) ? '♥' : '♡'}</button></td><td>${esc(r.batch)}</td><td>${esc(r.expiry)}</td><td><span class="quantity-pill">${r.available.toLocaleString('en-IN')}</span></td><td>${r.salesRateValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td><td>${r.mrpValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td></tr>`
+          (r) => r.outOfStock
+            ? `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}${stockCoverage(0)}</td><td>—</td><td>Unavailable</td><td>—</td><td>—</td><td>—</td><td>0</td><td>—</td><td>—</td></tr>`
+            :
+            `<tr><td>${esc(r.code)}</td><td><span>${esc(r.name)}</span>${stockCoverage(stockTotals.get(String(r.code).trim()))}</td><td>${esc(r.uom)}</td><td><div class="qty-control"><button type="button" data-qty-step="-1" aria-label="Decrease quantity for ${esc(r.name)}">−</button><input type="number" min="0" max="${r.available}" step="1" data-qty="${r.id}" value="${quantities[r.id] || ''}" placeholder="0" aria-label="Quantity for ${esc(r.name)}"><button type="button" data-qty-step="1" aria-label="Increase quantity for ${esc(r.name)}">+</button></div><small class="row-estimate" data-row-estimate="${r.id}" aria-live="polite">${quantities[r.id] ? (StockGrouping.total(r, quantities[r.id]) == null ? 'Confirm price' : 'Est. ' + money(StockGrouping.total(r, quantities[r.id]))) : ''}</small></td><td><button class="heart ${favourites.has(r.id) ? 'saved' : ''}" data-fav="${r.id}" aria-label="Favourite ${esc(r.name)}" aria-pressed="${favourites.has(r.id)}">${favourites.has(r.id) ? '♥' : '♡'}</button></td><td>${esc(r.batch)}</td><td>${esc(r.expiry)}</td><td><span class="quantity-pill">${r.available.toLocaleString('en-IN')}</span></td><td>${r.salesRateValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td><td>${r.mrpValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td></tr>`
         )
         .join('') || emptyStockMessage();
     const labels = [
@@ -183,6 +258,8 @@
       );
     renderCart();
   }
+  $('all-stock-tab').onclick = () => selectInventory(false);
+  $('top-400-tab').onclick = () => selectInventory(true);
   function selected() {
     const byId = new Map(records.map((r) => [r.id, r]));
     return Object.keys(quantities)
@@ -353,11 +430,15 @@
     if (!b) return;
     const id = b.dataset.fav;
     favourites.has(id) ? favourites.delete(id) : favourites.add(id);
+    favouritesRevision++;
     save();
     render();
   });
   $('stock-rows').addEventListener('click', (event) => {
-    if (event.target.closest('[data-show-all-stock]')) $('clear-search').click();
+    if (event.target.closest('[data-show-all-stock]')) {
+      $('clear-search').click();
+      selectInventory(false);
+    }
     if (event.target.closest('[data-clear-favourite-search]')) {
       $('stock-search').value = '';
       $('stock-group').value = '';
@@ -564,37 +645,58 @@
       syncSubmitState();
     }
   };
+  function stockPageItems(data) {
+    if (!Array.isArray(data.items)) return [];
+    if (!Array.isArray(data.fields)) return data.items;
+    return data.items.map(values => {
+      if (!Array.isArray(values) || values.length !== data.fields.length) throw new Error('Stock data could not be read.');
+      return Object.fromEntries(data.fields.map((key, index) => [key, values[index]]));
+    });
+  }
   async function loadStock() {
     loading = true;
+    stockError = '';
     render();
     try {
-      const stockUrl = loadedSnapshotToken ? '/api/stock?ifSnapshot=' + encodeURIComponent(loadedSnapshotToken) : '/api/stock';
+      const stockUrl = '/api/stock?compact=1' + (loadedSnapshotToken ? '&ifSnapshot=' + encodeURIComponent(loadedSnapshotToken) : '');
       const response = await fetch(stockUrl, { cache: 'no-store' });
-      const data = await response.json();
+      let data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.message || 'Stock could not be loaded.');
       if (data.unchanged) {
         if (!loadedSnapshotToken || data.snapshotToken !== loadedSnapshotToken) throw new Error('Stock could not be verified.');
-        loading = false;
-        render();
-        return true;
+        if (records.length || !cachedSnapshot) {
+          loading = false;
+          render();
+          return true;
+        }
+        data = cachedSnapshot;
       }
-      const allItems = Array.isArray(data.items) ? data.items : [];
+      const allItems = stockPageItems(data);
       let nextOffset = data.nextOffset;
       while (nextOffset != null) {
         const partResponse = await fetch(
-          '/api/stock?offset=' + nextOffset + '&snapshot=' + encodeURIComponent(data.snapshotToken),
+          '/api/stock?compact=1&offset=' + nextOffset + '&snapshot=' + encodeURIComponent(data.snapshotToken),
           { cache: 'no-store' }
         );
         const part = await partResponse.json();
         if (!partResponse.ok || !part.ok)
           throw new Error(part.message || 'Stock could not be loaded.');
-        allItems.push(...part.items);
+        allItems.push(...stockPageItems(part));
         nextOffset = part.nextOffset;
       }
       data.items = allItems;
       loadedSnapshotToken = data.snapshotToken || null;
+      if (loadedSnapshotToken) {
+        cachedSnapshot = { snapshotToken: loadedSnapshotToken, version: data.version, updatedAt: data.updatedAt, items: allItems, nextOffset: null };
+        try { sessionStorage.setItem('radhika-stock-snapshot-v1', JSON.stringify(cachedSnapshot)); } catch {}
+      }
       stockVersion = data.version;
       records = StockGrouping.merge(allItems).filter((r) => r.available > 0);
+      stockTotals.clear();
+      for (const row of records) {
+        const code = String(row.code).trim();
+        stockTotals.set(code, (stockTotals.get(code) || 0) + row.available);
+      }
       save();
       localStorage.setItem('radhika-stock-version', String(data.version) + '-merged-v1');
       $('stock-group').innerHTML = '<option value="">All drug groups</option>';
@@ -620,11 +722,9 @@
       return true;
     } catch (e) {
       loading = false;
-      render();
-      $('result-summary').textContent = e.message;
+      stockError = e.message || 'Stock could not be loaded. Please refresh to try again.';
       $('stock-updated').textContent = 'Stock temporarily unavailable';
-      $('stock-rows').innerHTML =
-        '<tr><td colspan="10" style="text-align:center;padding:48px">Stock could not be loaded. Please refresh to try again.</td></tr>';
+      render();
       return false;
     }
   }
@@ -646,7 +746,9 @@
     return excelLibrary;
   }
   $('stock-excel').onclick = async () => {
-    if (loading || exporting || !records.length) return;
+    const exportRows = exportableRows();
+    if (loading || exporting || stockError || !exportRows.length) return;
+    const listName = showTop400 ? 'Radhika-Top-400-' : 'Radhika-Stock-';
     exporting = true;
     const button = $('stock-excel');
     button.disabled = true;
@@ -654,7 +756,7 @@
     button.setAttribute('aria-busy', 'true');
     try {
       await loadExcel();
-      const rows = [...records].sort((a, b) => StockGrouping.compare(a, b));
+      const rows = [...exportRows].sort((a, b) => StockGrouping.compare(a, b));
       const book = StockExport.workbook(window.ExcelJS, rows, quantities);
       const buffer = await book.xlsx.writeBuffer();
       const url = URL.createObjectURL(
@@ -665,7 +767,7 @@
       const link = document.createElement('a');
       link.href = url;
       link.download =
-        'Radhika-Stock-' +
+        listName +
         new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) +
         '.xlsx';
       document.body.append(link);
@@ -678,7 +780,7 @@
       exporting = false;
       button.textContent = '↓ Download Excel';
       button.setAttribute('aria-busy', 'false');
-      button.disabled = loading || !records.length;
+      button.disabled = loading || !!stockError || !exportableRows().length;
     }
   };
   $('order-import').onclick = () => {

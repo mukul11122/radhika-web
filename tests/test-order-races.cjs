@@ -68,6 +68,7 @@ db.getPool = async () => ({
           undo.push(() => (stock = old));
           stock = JSON.parse(args[0]);
         }
+        if (sql.includes('FROM stock_shortage_products')) return [[]];
         if (sql.startsWith('INSERT INTO stock_allocations')) {
           allocations.add(args[0]);
           undo.push(() => allocations.delete(args[0]));

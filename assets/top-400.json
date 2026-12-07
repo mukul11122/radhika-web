@@ -1,0 +1,1602 @@
+[
+  {
+    "code": "1",
+    "name": "Aceclofenac 100mg and Paracetamol 325mg Tablets"
+  },
+  {
+    "code": "2",
+    "name": "Aceclofenac Tablets IP 100 mg"
+  },
+  {
+    "code": "3",
+    "name": "Pregabalin Capsules IP 75 mg"
+  },
+  {
+    "code": "5",
+    "name": "Aspirin Gastro-resistant Tablets IP 150 mg"
+  },
+  {
+    "code": "6",
+    "name": "Chlorzoxazone 500mg, Diclofenac 50mg and Paracetamol 325mg Tablets"
+  },
+  {
+    "code": "7",
+    "name": "Diclofenac Gel IP 1.16%w/w (Diclofenac Diethylamine)"
+  },
+  {
+    "code": "9",
+    "name": "Diclofenac Sodium Prolonged Release Tablets IP 100 mg"
+  },
+  {
+    "code": "10",
+    "name": "Diclofenac Sodium Injection IP 25mg per ml"
+  },
+  {
+    "code": "11",
+    "name": "Diclofenac Gastro-Resistant Tablets IP 50 mg"
+  },
+  {
+    "code": "13",
+    "name": "Etoricoxib Tablets IP 90 mg"
+  },
+  {
+    "code": "14",
+    "name": "Ibuprofen 400mg and Paracetamol 325mg Tablets IP"
+  },
+  {
+    "code": "18",
+    "name": "Azithromycin Tablets IP 250 mg"
+  },
+  {
+    "code": "19",
+    "name": "Nimesulide 100mg and Paracetamol 325mg Tablets"
+  },
+  {
+    "code": "20",
+    "name": "Nimesulide Tablets 100 mg"
+  },
+  {
+    "code": "21",
+    "name": "Diclofenac Sodium 50mg and Paracetamol 325mg Tablets IP"
+  },
+  {
+    "code": "23",
+    "name": "Paracetamol Tablets IP 500 mg"
+  },
+  {
+    "code": "34",
+    "name": "Metformin Hydrochloride Prolonged-release 500mg and Glimepiride 2mg Tablets IP"
+  },
+  {
+    "code": "39",
+    "name": "Amoxycillin 500mg and Potassium Clavulanate 125mg Tablets IP"
+  },
+  {
+    "code": "44",
+    "name": "Amoxycillin Capsules IP 250mg"
+  },
+  {
+    "code": "45",
+    "name": "Amoxycillin Capsules IP 500mg"
+  },
+  {
+    "code": "55",
+    "name": "Cefixime Tablets IP 200 mg"
+  },
+  {
+    "code": "66",
+    "name": "Cefpodoxime Tablets IP 200 mg"
+  },
+  {
+    "code": "72",
+    "name": "Azithromycin Tablets IP 500 mg"
+  },
+  {
+    "code": "75",
+    "name": "Ceftriaxone Injection IP  1 g"
+  },
+  {
+    "code": "79",
+    "name": "Cefuroxime Axetil Tablets IP 500 mg"
+  },
+  {
+    "code": "86",
+    "name": "Ciprofloxacin Hydrochloride Tablets IP 500 mg"
+  },
+  {
+    "code": "87",
+    "name": "Clotrimazole Cream IP 1% w/w"
+  },
+  {
+    "code": "92",
+    "name": "Doxycycline Capsules IP 100mg"
+  },
+  {
+    "code": "96",
+    "name": "Levofloxacin Tablets IP 500mg"
+  },
+  {
+    "code": "100",
+    "name": "Ofloxacin 200mg and Ornidazole 500mg Tablets IP"
+  },
+  {
+    "code": "101",
+    "name": "Ofloxacin Tablets IP 200mg"
+  },
+  {
+    "code": "112",
+    "name": "Beclomethasone Dipropionate 0.025%w/w, Clotrimazole 1%w/w and Gentamicin Sulphate 0.1%w/w Cream"
+  },
+  {
+    "code": "117",
+    "name": "Chlorhexidine Mouthwash IP 0.2 % w/v"
+  },
+  {
+    "code": "118",
+    "name": "Clobetasol Propionate Cream IP 0.05 % w/w"
+  },
+  {
+    "code": "125",
+    "name": "Povidone Iodine Ointment 5% w/w"
+  },
+  {
+    "code": "134",
+    "name": "Glibenclamide Tablets IP 5 mg"
+  },
+  {
+    "code": "135",
+    "name": "Gliclazide Tablets IP 40 mg"
+  },
+  {
+    "code": "136",
+    "name": "Gliclazide Tablets IP 80 mg"
+  },
+  {
+    "code": "137",
+    "name": "Glimepiride Tablets IP 1mg"
+  },
+  {
+    "code": "138",
+    "name": "Glimepiride Tablets IP 2mg"
+  },
+  {
+    "code": "141",
+    "name": "Glipizide Tablet IP 5 mg"
+  },
+  {
+    "code": "142",
+    "name": "Soluble Insulin Injection IP 40 IU per ml (R-DNA Origin)"
+  },
+  {
+    "code": "143",
+    "name": "Insulin Injection IP 40 IU per ml (Insulin Human Soluble 30% and Isophane 70%)"
+  },
+  {
+    "code": "144",
+    "name": "Metformin Hydrochloride Sustained Release Tablets IP 1000 mg"
+  },
+  {
+    "code": "145",
+    "name": "Metformin Hydrochloride Tablets IP 500mg"
+  },
+  {
+    "code": "150",
+    "name": "Pioglitazone 15mg and Metformin 500mg Sustained Release Tablets"
+  },
+  {
+    "code": "178",
+    "name": "Albendazole 400mg and Ivermectin 6mg Tablets"
+  },
+  {
+    "code": "180",
+    "name": "Bisacodyl Tablets IP 5mg"
+  },
+  {
+    "code": "186",
+    "name": "Domperidone Tablets IP 10 mg"
+  },
+  {
+    "code": "188",
+    "name": "Dried Aluminium Hydroxide 250mg, Magnesium Hydroxide 250mg and Activated Dimethicone 50mg Tablets"
+  },
+  {
+    "code": "192",
+    "name": "Famotidine Tablets IP 40 mg"
+  },
+  {
+    "code": "196",
+    "name": "Lactic Acid Bacillus Tablets 60 Million spores"
+  },
+  {
+    "code": "198",
+    "name": "Dried Aluminium Hydroxide 250mg, Magnesium Hydroxide 250mg and Activated Dimethicone 50mg per 5ml Suspension"
+  },
+  {
+    "code": "202",
+    "name": "Metronidazole  Tablets IP 400mg"
+  },
+  {
+    "code": "206",
+    "name": "Omeprazole 20mg and Domperidone 10mg Capsules IP"
+  },
+  {
+    "code": "207",
+    "name": "Omeprazole Gastro-resistant Capsules IP 20 mg"
+  },
+  {
+    "code": "209",
+    "name": "Ondansetron Tablets IP 4 mg"
+  },
+  {
+    "code": "212",
+    "name": "Pantoprazole Gastro Resistant Tablets IP 40 mg"
+  },
+  {
+    "code": "213",
+    "name": "Pantoprazole Injection 40mg"
+  },
+  {
+    "code": "214",
+    "name": "Rabeprazole 20mg (Enteric Coated) and Domperidone 30mg (Sustained Release) Capsules"
+  },
+  {
+    "code": "215",
+    "name": "Rabeprazole Gastro Resistant Tablets IP 20 mg"
+  },
+  {
+    "code": "217",
+    "name": "Ranitidine Tablets IP 150 mg"
+  },
+  {
+    "code": "218",
+    "name": "Ranitidine Tablets IP 300 mg"
+  },
+  {
+    "code": "220",
+    "name": "Calcium 500mg and Vitamin D3 250IU Tablets IP"
+  },
+  {
+    "code": "224",
+    "name": "Folic Acid Tablets IP 5 mg"
+  },
+  {
+    "code": "230",
+    "name": "Vitamin B-Complex fort Zinc Capsule"
+  },
+  {
+    "code": "231",
+    "name": "Vitamin B-Complex Tablets (B1 10mg, B2 10mg, B3 45mg, B5 50mg, B6 3mg, B12 15mcg)"
+  },
+  {
+    "code": "235",
+    "name": "Budesonide Nebuliser Suspension 1mg per 2ml"
+  },
+  {
+    "code": "240",
+    "name": "Cetrizine Hydrochloride Tablets IP 10mg"
+  },
+  {
+    "code": "245",
+    "name": "Etophyllin 77mg and Theophylline 23mg Tablets"
+  },
+  {
+    "code": "246",
+    "name": "Fexofenadine Hydrochloride Tablets IP 120mg"
+  },
+  {
+    "code": "248",
+    "name": "Levocetrizine Tablets IP 5 mg"
+  },
+  {
+    "code": "251",
+    "name": "Montelukast Sodium Tablets IP 10mg"
+  },
+  {
+    "code": "252",
+    "name": "Montelukast Sodium 10mg and Levocetirizine 5mg Tablets IP"
+  },
+  {
+    "code": "255",
+    "name": "Salbutamol Inhalation IP 100mcg"
+  },
+  {
+    "code": "263",
+    "name": "Amlodipine 5mg and Atenolol 50mg Tablets IP"
+  },
+  {
+    "code": "264",
+    "name": "Amlodipine Tablets IP 5mg"
+  },
+  {
+    "code": "265",
+    "name": "Atenolol Tablets IP 50 mg"
+  },
+  {
+    "code": "266",
+    "name": "Atorvastatin Tablets IP 10mg"
+  },
+  {
+    "code": "267",
+    "name": "Atorvastatin Tablets IP 20mg"
+  },
+  {
+    "code": "268",
+    "name": "Clonidine Tablets IP 100 mcg"
+  },
+  {
+    "code": "269",
+    "name": "Clopidogrel Tablets IP 75mg"
+  },
+  {
+    "code": "270",
+    "name": "Clopidogrel 75mg and Aspirin 75mg Tablets IP"
+  },
+  {
+    "code": "275",
+    "name": "Enalapril Tablets IP 5 mg"
+  },
+  {
+    "code": "279",
+    "name": "Frusemide Tablets IP 40 mg"
+  },
+  {
+    "code": "287",
+    "name": "Losartan Potassium 50mg and Hydrochlorothiazide 12.5mg Tabelts IP"
+  },
+  {
+    "code": "288",
+    "name": "Losartan Tablets IP 25mg"
+  },
+  {
+    "code": "289",
+    "name": "Losartan Tablets IP 50mg"
+  },
+  {
+    "code": "290",
+    "name": "Metoprolol Tablets IP 25 mg"
+  },
+  {
+    "code": "291",
+    "name": "Metoprolol Extended release Tablets IP 50mg"
+  },
+  {
+    "code": "293",
+    "name": "Ramipril Tablets IP 2.5 mg"
+  },
+  {
+    "code": "294",
+    "name": "Ramipril Tablets IP 5 mg"
+  },
+  {
+    "code": "298",
+    "name": "Telmisartan 40mg and Hydrochlorothiazide 12.5mg Tablets IP"
+  },
+  {
+    "code": "299",
+    "name": "Telmisartan Tablets IP 20mg"
+  },
+  {
+    "code": "300",
+    "name": "Telmisartan Tablets IP 40mg"
+  },
+  {
+    "code": "311",
+    "name": "Disodium Hydrogen Citrate Syrup (Alkalyser) 1.4 gm per 5 ml"
+  },
+  {
+    "code": "312",
+    "name": "Oral Rehydration Salts IP 20.5g Sachet (WHO Formula)"
+  },
+  {
+    "code": "313",
+    "name": "Alprazolam Tablets IP 0.25 mg"
+  },
+  {
+    "code": "314",
+    "name": "Alprazolam Tablets IP 0.5 mg"
+  },
+  {
+    "code": "316",
+    "name": "Betahistine Tablets IP 8 mg"
+  },
+  {
+    "code": "319",
+    "name": "Clonazepam Tablets IP 0.5 mg"
+  },
+  {
+    "code": "321",
+    "name": "Escitalopram Tablets IP 10 mg"
+  },
+  {
+    "code": "325",
+    "name": "Fluoxetine Hydrochloride Capsules IP 20mg"
+  },
+  {
+    "code": "329",
+    "name": "Prednisolone Tablets IP 5 mg"
+  },
+  {
+    "code": "330",
+    "name": "Prednisolone Tablets IP 10 mg"
+  },
+  {
+    "code": "332",
+    "name": "Thyroxine Sodium Tablets IP 100 mcg"
+  },
+  {
+    "code": "336",
+    "name": "Allopurinol Tablets IP 100 mg"
+  },
+  {
+    "code": "341",
+    "name": "Carboxymethylcellulose Sodium Eye Drops IP 0.5% w/v"
+  },
+  {
+    "code": "344",
+    "name": "Ciprofloxacin Eye Drops IP 0.3% w/v"
+  },
+  {
+    "code": "351",
+    "name": "Xylometazoline Nasal Drops IP 0.1%w/v"
+  },
+  {
+    "code": "362",
+    "name": "Biphasic Isophane Insulin Injection IP (50:50) 40 IU per ml"
+  },
+  {
+    "code": "363",
+    "name": "Insulin Glargine Injection IP 100 IU per ml"
+  },
+  {
+    "code": "366",
+    "name": "Glipizide 5mg and Metformin Hydrochloride 500mg Tablets"
+  },
+  {
+    "code": "367",
+    "name": "Voglibose Tablets IP 0.3 mg"
+  },
+  {
+    "code": "368",
+    "name": "Gliclazide Extended release Tablets 60 mg"
+  },
+  {
+    "code": "371",
+    "name": "Voglibose Tablets IP 0.2 mg"
+  },
+  {
+    "code": "372",
+    "name": "Metformin Hydrochloride Prolonged release Tablets IP 500 mg"
+  },
+  {
+    "code": "381",
+    "name": "Cefixime 200mg and Ofloxacin 200mg Tablets"
+  },
+  {
+    "code": "383",
+    "name": "Cefpodoxime 200mg and Potassium Clavulanate 125mg Tablets"
+  },
+  {
+    "code": "384",
+    "name": "Itraconazole Capsules 100 mg"
+  },
+  {
+    "code": "387",
+    "name": "Terbinafine Tablets IP 250mg"
+  },
+  {
+    "code": "416",
+    "name": "Prazosin Tablets IP 5 mg"
+  },
+  {
+    "code": "417",
+    "name": "Telmisartan 40mg and Amlodipine 5mg Tablets IP"
+  },
+  {
+    "code": "418",
+    "name": "Rosuvastatin Tablets IP 20 mg"
+  },
+  {
+    "code": "420",
+    "name": "Atorvastatin 10mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "421",
+    "name": "Nebivolol Tablets IP 5 mg"
+  },
+  {
+    "code": "422",
+    "name": "Torasemide Tablets IP 10mg"
+  },
+  {
+    "code": "423",
+    "name": "Bisoprolol Tablets 5 mg"
+  },
+  {
+    "code": "424",
+    "name": "Carvedilol Tablets IP 3.125 mg"
+  },
+  {
+    "code": "425",
+    "name": "Diltiazem Sustained Release Tablets 90 mg"
+  },
+  {
+    "code": "427",
+    "name": "S(-)Amlodipine Tablets IP 2.5 mg"
+  },
+  {
+    "code": "429",
+    "name": "Atorvastatin 10mg and Fenofibrate 160mg Tablets IP"
+  },
+  {
+    "code": "432",
+    "name": "Olmesartan Medoxomil Tablets IP 40 mg"
+  },
+  {
+    "code": "434",
+    "name": "Propranolol Tablets IP 40 mg"
+  },
+  {
+    "code": "435",
+    "name": "Rosuvastatin 10mg and Fenofibrate 160mg Tablets IP"
+  },
+  {
+    "code": "436",
+    "name": "Telmisartan 40mg and Chlorthalidone 12.5mg Tablets"
+  },
+  {
+    "code": "439",
+    "name": "Olmesartan Medoxomil 40mg and Hydrochlorothiazide 12.5mg Tablets IP"
+  },
+  {
+    "code": "440",
+    "name": "Metoprolol 50mg (Prolonged release) and Amlodipine Besilate 5mg Tablets IP"
+  },
+  {
+    "code": "441",
+    "name": "Losartan 50mg and Amlodipine 5mg Tablets IP"
+  },
+  {
+    "code": "445",
+    "name": "Olmesartan 20mg and Amlodipine 5mg Tablets"
+  },
+  {
+    "code": "446",
+    "name": "Amlodipine 5mg and Hydrochlorothiazide 12.5mg Tablets"
+  },
+  {
+    "code": "449",
+    "name": "Spironolactone Tablets IP 25 mg"
+  },
+  {
+    "code": "456",
+    "name": "Atorvastatin Tablets IP 40 mg"
+  },
+  {
+    "code": "457",
+    "name": "Torsemide Tablets IP 20 mg"
+  },
+  {
+    "code": "463",
+    "name": "Mupirocin Ointment IP 2 % w/w"
+  },
+  {
+    "code": "465",
+    "name": "Pantoprazole 40mg (Gastro-resistant) and Domperidone 30mg (Prolonged Release) Capsules IP"
+  },
+  {
+    "code": "466",
+    "name": "Ursodeoxycholic Acid Tablets IP 300 mg"
+  },
+  {
+    "code": "467",
+    "name": "Dicyclomine Hydrochloride 10mg and Mefenamic Acid 250mg Tablets IP"
+  },
+  {
+    "code": "471",
+    "name": "Oxetacaine, Aluminium Hydroxide and Magnesium Hydroxide Suspension"
+  },
+  {
+    "code": "472",
+    "name": "Esomeprazole 40mg (Enteric-Coated) and Domperidone 30mg (Sustained Release) Capsules"
+  },
+  {
+    "code": "473",
+    "name": "Pantoprazole 40mg (Enteric Coated) and Levosulpiride 75mg (Sustained Release) Capsules"
+  },
+  {
+    "code": "476",
+    "name": "Liquid Paraffin 1.25ml, Milk of Magnesia 3.75ml and Sodium Picosulphate 3.33mg Suspension per 5ml"
+  },
+  {
+    "code": "480",
+    "name": "Esomeprazole 40mg (Enteric-coated) and Levosulpiride 75mg (Sustained release) Capsules"
+  },
+  {
+    "code": "482",
+    "name": "Rabeprazole 20mg (Enteric Coated) and Levosulpiride 75mg (Sustained Release) Capsules"
+  },
+  {
+    "code": "483",
+    "name": "Loperamide Capsules IP 2 mg"
+  },
+  {
+    "code": "484",
+    "name": "Esomeprazole Tablets IP 40 mg"
+  },
+  {
+    "code": "492",
+    "name": "Sulfasalazine Delayed Release Tablets 500mg"
+  },
+  {
+    "code": "498",
+    "name": "Ferrous Ascorbate 100mg and Folic Acid 1.5mg Tablets"
+  },
+  {
+    "code": "502",
+    "name": "Deflazacort Tablets 6 mg"
+  },
+  {
+    "code": "508",
+    "name": "Levetiracetam Tablets IP 500 mg"
+  },
+  {
+    "code": "509",
+    "name": "Hydroxychloroquine Tablets IP 200 mg"
+  },
+  {
+    "code": "510",
+    "name": "Paracetamol 325mg and Tramadol 37.5mg Tablets"
+  },
+  {
+    "code": "511",
+    "name": "Paracetamol Tablets IP 650 mg"
+  },
+  {
+    "code": "512",
+    "name": "Aceclofenac 100mg, Paracetamol 325mg and Serratiopeptidase 15mg Tablets"
+  },
+  {
+    "code": "517",
+    "name": "Thiocolchicoside 4mg and Aceclofenac 100mg Tablets"
+  },
+  {
+    "code": "518",
+    "name": "Baclofen Tablets IP 10 mg"
+  },
+  {
+    "code": "525",
+    "name": "Diclofenac 1.16%w/w, Linceed Oil 3%w/w, Methyl Salicylate 10%w/w and Menthol 5%w/w Gel"
+  },
+  {
+    "code": "528",
+    "name": "Paracetamol 325mg, Phenylephrine 10mg and Chlorpheniramine 2mg Tablets"
+  },
+  {
+    "code": "529",
+    "name": "Levosalbutamol 1.25mg and Ipratropium 500mcg Respules"
+  },
+  {
+    "code": "541",
+    "name": "Acebrophylline Capsules 100 mg"
+  },
+  {
+    "code": "555",
+    "name": "Doxofylline Tablets IP 400 mg"
+  },
+  {
+    "code": "556",
+    "name": "Montelukast Sodium 10mg  and Fexofenadine Hydrochloride 120 mg Tablets"
+  },
+  {
+    "code": "563",
+    "name": "Oxymetazoline Hydrochloride Nasal Drops IP 0.5 mg per ml"
+  },
+  {
+    "code": "571",
+    "name": "Tamsulosin Hydrochloride (Modified Release) 0.4mg and Dutasteride 0.5mg Tablets"
+  },
+  {
+    "code": "580",
+    "name": "Ginseng, Multivitamins and multiminerals Capsules"
+  },
+  {
+    "code": "581",
+    "name": "Calcium Carbonate 500mg, Calcitriol 0.25mcg and Zinc 7.5mg Capsules"
+  },
+  {
+    "code": "585",
+    "name": "Cholecalciferol Granules 60000 IU per gm"
+  },
+  {
+    "code": "588",
+    "name": "Vitamin E Softgel Capsules 400 mg"
+  },
+  {
+    "code": "598",
+    "name": "Pregabalin 75mg and Methylcobalamin 750mcg Tablets"
+  },
+  {
+    "code": "599",
+    "name": "Pregabalin Tablets 75 mg"
+  },
+  {
+    "code": "613",
+    "name": "Diclofenac Potassium 50mg, Paracetamol 325mg and Serratiopeptidase 10mg Tablets"
+  },
+  {
+    "code": "626",
+    "name": "Ketoconazole Shampoo 2% W/V"
+  },
+  {
+    "code": "627",
+    "name": "Etophylline 115mg and Theophylline 35mg Prolonged Release Tablets IP"
+  },
+  {
+    "code": "628",
+    "name": "Etophylline 231mg and Theophylline 69mg Prolonged Release Tablets IP"
+  },
+  {
+    "code": "634",
+    "name": "Clobetasol Propionate 0.05%w/w, Neomycin 0.50%w/w, Miconazole 2%w/w and Chlorocresol 0.10%w/w Cream"
+  },
+  {
+    "code": "637",
+    "name": "Aceclofenac 100mg, Paracetamol 325mg and Chlorzoxazone 250mg Tablets"
+  },
+  {
+    "code": "639",
+    "name": "Terbutaline Sulphate 1.25mg, Bromhexine 4mg, Guaiphenesin 50mg and Menthol 2.5mg Syrup per 5ml"
+  },
+  {
+    "code": "648",
+    "name": "Diclofenac Dithylamine 1.16%w/w, Linseed Oil 3%w/w, Methyl Salicylate 10%w/w and Menthol 5%w/w Spray"
+  },
+  {
+    "code": "655",
+    "name": "Pepsin 7.5mg and Fungal Diastase Enyme 12.5mg Syrup per 5ml (Mix Fruit Flavour)"
+  },
+  {
+    "code": "658",
+    "name": "Chlorhexidine Gluconate 0.3%v/v and Cetrimide 0.6%w/v Antiseptic Liquid"
+  },
+  {
+    "code": "665",
+    "name": "Vitamin B Complex and Ascorbic Acid Capsules"
+  },
+  {
+    "code": "670",
+    "name": "Glucosamine 750mg , Diacerein 50mg and Methylsulfonylmethane 250mg Tablets"
+  },
+  {
+    "code": "672",
+    "name": "Mometasone Furoate Cream IP 0.1%w/w"
+  },
+  {
+    "code": "673",
+    "name": "Biotin Tablets 10mg"
+  },
+  {
+    "code": "685",
+    "name": "Pantoprazole Sodium 40 mg (Enteric Coated) and Itopride Hydrochloride 150 mg (Sustained Release) Capsules"
+  },
+  {
+    "code": "687",
+    "name": "Lactulose Solution IP 10g per 15ml"
+  },
+  {
+    "code": "713",
+    "name": "Glibenclamide 5mg and Metformin Hydrochloride 500mg Tablets IP"
+  },
+  {
+    "code": "718",
+    "name": "Escitalopram Oxelate 10mg and Clonazepam 0.5mg Tablets IP"
+  },
+  {
+    "code": "747",
+    "name": "Glimepiride Tablets  IP 3mg"
+  },
+  {
+    "code": "748",
+    "name": "Glimepiride Tablets IP 4mg"
+  },
+  {
+    "code": "752",
+    "name": "Clotrimazole Powder 1%"
+  },
+  {
+    "code": "759",
+    "name": "Rosuvastatin Tablets IP 10mg"
+  },
+  {
+    "code": "767",
+    "name": "Metformin Hydrochloride 1000mg (Prolonged Release) and Glimepiride 2mg Tablets IP"
+  },
+  {
+    "code": "779",
+    "name": "Alpha Lipolic Acid 100mg, Vitamin D3 1000IU, Folic Acid 1.5mg, Pyridoxine 3mg and Methylcobalamin1500mcg Tablets"
+  },
+  {
+    "code": "785",
+    "name": "Amitriptyline Hydrochloride Tablets IP 25mg"
+  },
+  {
+    "code": "786",
+    "name": "Amitriptyline Hydrochloride Tablets IP 10mg"
+  },
+  {
+    "code": "790",
+    "name": "Aspirin Enteric Coated Tablets IP 75mg"
+  },
+  {
+    "code": "793",
+    "name": "Atenolol Tablets IP 25mg"
+  },
+  {
+    "code": "796",
+    "name": "Aspirin Gastro-resistant 75mg and Atorvastatin 10mg Capsules IP"
+  },
+  {
+    "code": "807",
+    "name": "Biphasic Isophane Insulin Injection IP 100 IU/ml (30:70 ) (30% Soluble Insulin and 70% Isophane Insu"
+  },
+  {
+    "code": "817",
+    "name": "Calcium Carbonate 1250mg, Vitamin D3 250IU, Magnesium Oxide 40mg, Manganese Sulphate 1.8mg and Zinc 7.5mg Tablets"
+  },
+  {
+    "code": "821",
+    "name": "Carvedilol Tablets IP 6.25mg"
+  },
+  {
+    "code": "832",
+    "name": "Chlorthalidone Tablets IP 12.5mg"
+  },
+  {
+    "code": "837",
+    "name": "Cilnidipine Tablets IP 20mg"
+  },
+  {
+    "code": "838",
+    "name": "Cilostazol Tablets IP 50mg"
+  },
+  {
+    "code": "844",
+    "name": "Clonazepam Tablets IP 1mg"
+  },
+  {
+    "code": "878",
+    "name": "Drotaverine Hydrochloride 80mg and Mefenamic Acid 250mg Tablets"
+  },
+  {
+    "code": "888",
+    "name": "Febuxostat Tablets 40mg"
+  },
+  {
+    "code": "899",
+    "name": "Frusemide 20mg and Spironolactone 50mg Tablets"
+  },
+  {
+    "code": "900",
+    "name": "Gabapentin 100mg and Methylcobalamin 500mcg Tablets"
+  },
+  {
+    "code": "901",
+    "name": "Gabapentin Capsules IP 300mg"
+  },
+  {
+    "code": "904",
+    "name": "Metformin Hydrochloride 500mg (Prolonged release) and Glimepiride 1mg Tablets IP"
+  },
+  {
+    "code": "906",
+    "name": "Glyceryl Trinitrate Controlled Release Tablets 2.6mg (Nitroglycerin Controlled Release Tablets)"
+  },
+  {
+    "code": "912",
+    "name": "Hydrochlorothiazide Tablets IP 12.5mg"
+  },
+  {
+    "code": "923",
+    "name": "Isosorbidemononitrate Tablets IP 20mg"
+  },
+  {
+    "code": "926",
+    "name": "Ketoconazole Cream 2% w/w"
+  },
+  {
+    "code": "948",
+    "name": "Lorazepam Tablets IP 1mg"
+  },
+  {
+    "code": "949",
+    "name": "Lorazepam Tablets IP 2mg"
+  },
+  {
+    "code": "960",
+    "name": "Metformin Sustained Release Tablets IP 850mg"
+  },
+  {
+    "code": "976",
+    "name": "Nebivolol Tablets IP 2.5mg"
+  },
+  {
+    "code": "987",
+    "name": "Nitrofurantoin Tablets I.P 100mg"
+  },
+  {
+    "code": "990",
+    "name": "Olanzapine Tablets IP 10mg"
+  },
+  {
+    "code": "991",
+    "name": "Olanzapine Tablets IP 5mg"
+  },
+  {
+    "code": "992",
+    "name": "Olmesartan Medoxomil Tablets IP 20mg"
+  },
+  {
+    "code": "1009",
+    "name": "Pioglitazone Tablets IP 15 mg"
+  },
+  {
+    "code": "1026",
+    "name": "Propranolol Tablets IP 10mg"
+  },
+  {
+    "code": "1044",
+    "name": "Rosuvastatin Tablets IP 5mg"
+  },
+  {
+    "code": "1049",
+    "name": "Sertraline Tablets IP 50mg"
+  },
+  {
+    "code": "1072",
+    "name": "Tamsulosin Hydrochloride Prolonged Release Capsules IP 0.4mg"
+  },
+  {
+    "code": "1073",
+    "name": "Telmisartan 40mg and Metoprolol 25mg Tablets"
+  },
+  {
+    "code": "1074",
+    "name": "Telmisartan 80mg and Hydrochlorothiazide 12.5mg Tablets IP"
+  },
+  {
+    "code": "1075",
+    "name": "Teneligliptin Tablets IP 20mg"
+  },
+  {
+    "code": "1087",
+    "name": "Trihexyphenidyl Hydrochloride Tablets IP 2mg (Benzhexol Hydrochloride Tablets IP 2mg)"
+  },
+  {
+    "code": "1088",
+    "name": "Trimetazidine Hydrochloride Modified Release Tablets 35 mg"
+  },
+  {
+    "code": "1099",
+    "name": "Metformin Hydrochloride 500mg and Voglibose 0.3mg Tablets"
+  },
+  {
+    "code": "1105",
+    "name": "Zolpidem Tablets IP 10mg"
+  },
+  {
+    "code": "1106",
+    "name": "Metoprolol Succinate 50mg (Extended Release) and Telmisartan 40mg Tablets"
+  },
+  {
+    "code": "1108",
+    "name": "Sildenafil Tablets IP 100 mg"
+  },
+  {
+    "code": "1110",
+    "name": "Clobazam Tablet IP 5mg"
+  },
+  {
+    "code": "1111",
+    "name": "Gabapentin 400mg and Nortriptyline 10mg Tablets"
+  },
+  {
+    "code": "1112",
+    "name": "Cinnarizine Tablets IP 25mg"
+  },
+  {
+    "code": "1114",
+    "name": "Moxifloxacin Hydrochloride Eye Drops IP 0.5% w/v"
+  },
+  {
+    "code": "1129",
+    "name": "Teneligliptin 20mg and Metformin Hydrochloride 500mg (Sustained Release) Tablets IP"
+  },
+  {
+    "code": "1130",
+    "name": "Teneligliptin 20mg and Metformin Hydrochloride 1000mg (Sustained Release) Tablets IP"
+  },
+  {
+    "code": "1152",
+    "name": "Carbamazepine Prolonged-release Tablets IP 200mg"
+  },
+  {
+    "code": "1221",
+    "name": "Thyroxine Sodium Tablets IP 50mcg"
+  },
+  {
+    "code": "1223",
+    "name": "Carbonyl Iron 50mg, Folic Acid 0.5mg and Zinc 61.8mg Capsules"
+  },
+  {
+    "code": "1236",
+    "name": "Albendazole Tablets IP 400mg"
+  },
+  {
+    "code": "1240",
+    "name": "Gliclazide 80mg and Metformin Hydrochloride 500mg Tablets"
+  },
+  {
+    "code": "1246",
+    "name": "Fluconazole Tablets IP 150 mg"
+  },
+  {
+    "code": "1254",
+    "name": "Diphenhydramine 13-15mg, Ammonium Chloride 135-150mg , Sodium Citrate 57-85mg, Menthol 0.9-2.6mg Cough Syrup"
+  },
+  {
+    "code": "1283",
+    "name": "Chlorthalidone Tablets IP 6.25 mg"
+  },
+  {
+    "code": "1284",
+    "name": "Cilnidipine 10mg and Telmisartan 40mg Tablets"
+  },
+  {
+    "code": "1302",
+    "name": "Duloxetine Gastro-resistant Tablets IP 20 mg"
+  },
+  {
+    "code": "1306",
+    "name": "Escitalopram Oxalate 5mg and Clonazepam 0.5mg Tablets IP"
+  },
+  {
+    "code": "1319",
+    "name": "Gabapentin Tablets IP 100 mg"
+  },
+  {
+    "code": "1348",
+    "name": "Methylprednisolone Tablets IP 4mg"
+  },
+  {
+    "code": "1368",
+    "name": "Olmesartan Medoxomil 20mg and Hydrochlorothiazide 12.5mg Tablets IP"
+  },
+  {
+    "code": "1383",
+    "name": "Pregabalin 75mg and Nortriptyline 10mg Tablets"
+  },
+  {
+    "code": "1384",
+    "name": "Quetiapine Tablets IP 25 mg"
+  },
+  {
+    "code": "1392",
+    "name": "Aspirin Gastro Resistant 75mg and Rosuvastatin 10mg Capsules IP"
+  },
+  {
+    "code": "1393",
+    "name": "Rosuvastatin 10mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "1410",
+    "name": "Telmisartan 40mg, Amlodipine 5mg and Hydrochlorothiazide 12.5mg Tablets"
+  },
+  {
+    "code": "1411",
+    "name": "Telmisartan 40mg and Chlorthalidone 6.25mg Tablets"
+  },
+  {
+    "code": "1438",
+    "name": "Metformin Hydrochloride 500mg (Sustained Release), Glimepiride 2mg and Voglibose 0.2mg Tablets"
+  },
+  {
+    "code": "1441",
+    "name": "Janaushadhi Nirmal (Nicotine Polacrilex Chewing Gum 2 mg))"
+  },
+  {
+    "code": "1445",
+    "name": "Jan Pudina Soft Gel Capsules"
+  },
+  {
+    "code": "1454",
+    "name": "Terbutaline 1.25mg, Ambroxol 15mg, Guaiphenesin 50mg per 5ml Syrup with Menthol base"
+  },
+  {
+    "code": "1455",
+    "name": "L-Arginine Granules 3g"
+  },
+  {
+    "code": "1456",
+    "name": "Itraconazole Capsules 200 mg"
+  },
+  {
+    "code": "1457",
+    "name": "Luliconazole Cream IP 1% w/w"
+  },
+  {
+    "code": "1458",
+    "name": "Sodium Chloride Injection IP 0.9%w/v"
+  },
+  {
+    "code": "1459",
+    "name": "Janaushadhi Poshan (Malt based food, 500gm)"
+  },
+  {
+    "code": "1461",
+    "name": "Vildagliptin Tablets IP 50mg"
+  },
+  {
+    "code": "1462",
+    "name": "Vildagliptin 50mg and Metformin Hydrochloride 500mg Tablets IP"
+  },
+  {
+    "code": "1463",
+    "name": "Vildagliptin 50mg and Metformin Hydrochloride 1000mg Tablets IP"
+  },
+  {
+    "code": "1471",
+    "name": "Janaushadhi Poshan (Malt based food with Cocoa, 500gm)"
+  },
+  {
+    "code": "1480",
+    "name": "Metformin 500mg (Prolonged release) and Glimepiride 0.5mg Tablets IP"
+  },
+  {
+    "code": "1481",
+    "name": "Metformin 1000mg (Prolonged release) and Glimepiride 1mg Tablets IP"
+  },
+  {
+    "code": "1489",
+    "name": "Acebrophylline 100mg and Acetylcysteine 600mg Tablets"
+  },
+  {
+    "code": "1493",
+    "name": "Aceclofenac 100mg, Paracetamol 325mg and Thiocolchicoside 4mg Tablets"
+  },
+  {
+    "code": "1516",
+    "name": "Atorvastatin 20mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "1517",
+    "name": "Atorvastatin 20mg, Clopidogrel 75mg and Aspirin 75mg Capsules"
+  },
+  {
+    "code": "1525",
+    "name": "Betahistine Tablets IP 16 mg"
+  },
+  {
+    "code": "1531",
+    "name": "Bisoprolol Fumarate Tablets 2.5 mg"
+  },
+  {
+    "code": "1537",
+    "name": "Calcium and Vitamin D3 Capsules"
+  },
+  {
+    "code": "1538",
+    "name": "Calcium Citrate Malate 250mg, Calcitriol 0.25mcg and Vitamin K2-7 50mcg Tablets"
+  },
+  {
+    "code": "1541",
+    "name": "Calcium 1250mg, Calcitriol 0.25mcg and Vitamin K2-7 45mcg Capsules"
+  },
+  {
+    "code": "1545",
+    "name": "Carboxymethlycellulose Eye drops IP 1% w/v"
+  },
+  {
+    "code": "1564",
+    "name": "Cholecalciferol Chewable Tablets 60000 IU"
+  },
+  {
+    "code": "1565",
+    "name": "Cilnidipine Tablets IP 10 mg"
+  },
+  {
+    "code": "1566",
+    "name": "Cilnidipine Tablets IP 5 mg"
+  },
+  {
+    "code": "1574",
+    "name": "Clobazam Tablets IP 10 mg"
+  },
+  {
+    "code": "1592",
+    "name": "Dapagliflozin Tablets 10 mg"
+  },
+  {
+    "code": "1594",
+    "name": "Diclofenac Diethylamine 1.16% w/w, Thiocholchicoside 0.125% w/w, Linseed Oil 3% w/w, Methylsalicylate 10% w/w and Menthol 5% w/w Gel"
+  },
+  {
+    "code": "1618",
+    "name": "Etoricoxib 60mg and Thiocolchicoside 4mg Tablets"
+  },
+  {
+    "code": "1622",
+    "name": "Ferrous Ascorbate 100mg, Folic Acid 1.5mg and Zinc Sulphate 22.5mg Tablets"
+  },
+  {
+    "code": "1631",
+    "name": "Formoterol Fumarate 20mcg and Budesonide 0.5mg Respirator Suspension"
+  },
+  {
+    "code": "1639",
+    "name": "Gabapentin 100 mg and Nortryptyline 10 mg Tablet"
+  },
+  {
+    "code": "1640",
+    "name": "Gabapentin 300mg and Methylcobalamin 500mcg Tablet"
+  },
+  {
+    "code": "1645",
+    "name": "Gliclazide 60mg (Modified Release) and Metformin 500mg (Extended Release) Tablets"
+  },
+  {
+    "code": "1646",
+    "name": "Metformin 500mg (Sustained Release), Glimepiride 2mg and Pioglitazone 15mg Tablets"
+  },
+  {
+    "code": "1657",
+    "name": "Guaifenesin 50mg, Terbutaline 1.25 mg and Bromhexine 2 mg Expectorant"
+  },
+  {
+    "code": "1668",
+    "name": "Carbonyl Iron 100mg, Folic Acid 1.5mg and Vitamin B12 15mcg with Zinc Capsules"
+  },
+  {
+    "code": "1671",
+    "name": "Ivabradine Tablets 5mg"
+  },
+  {
+    "code": "1672",
+    "name": "Ketoconazole Soap 2%"
+  },
+  {
+    "code": "1681",
+    "name": "Levetiracetam Tablets IP 250 mg"
+  },
+  {
+    "code": "1683",
+    "name": "Levocetirizine Dihydrochloride Tablets IP 10mg"
+  },
+  {
+    "code": "1695",
+    "name": "Linagliptin 2.5mg and Metformin 500mg Tablets"
+  },
+  {
+    "code": "1696",
+    "name": "Linagliptin Tablets 5mg"
+  },
+  {
+    "code": "1704",
+    "name": "Methylcobalamin 1500mcg with Alpha Lipoic Acid 100mg and B- Complex (Thiamine Mononitrate 10mg, Pyridoxine 3mg, Folic acid 1.5mg) Capsules"
+  },
+  {
+    "code": "1708",
+    "name": "Metoprolol Succinate Prolonged release tablets IP 25mg"
+  },
+  {
+    "code": "1718",
+    "name": "Nicorandil Tablet IP 10mg"
+  },
+  {
+    "code": "1719",
+    "name": "Nicorandil Tablet IP 5mg"
+  },
+  {
+    "code": "1723",
+    "name": "Nifedipine Sustained Release Tablets IP 10mg"
+  },
+  {
+    "code": "1733",
+    "name": "Omeprazole Gastro-resistant 20mg and Domperidone Sustained Release 30mg Capsules"
+  },
+  {
+    "code": "1741",
+    "name": "Pantoprazole 20mg (Gastro-resistant) and Domperidone 10mg (Prolonged Release) Capsules IP"
+  },
+  {
+    "code": "1742",
+    "name": "Paracetamol Infusion IP 1 gm per 100 ml"
+  },
+  {
+    "code": "1758",
+    "name": "Phenylephrine 5 mg,Chlorpheniramine 2 mg and Dextromethorphan 10 mg Syrup"
+  },
+  {
+    "code": "1763",
+    "name": "Prazosin Extended Release Tablets 5mg"
+  },
+  {
+    "code": "1764",
+    "name": "Pregabalin 75 mg and Methylcobalamin 1500 mcg and Nortriptyline 10 mg Tablets"
+  },
+  {
+    "code": "1765",
+    "name": "Pregabalin 75mg and Methylcobalamin 750mcg Capsule IP"
+  },
+  {
+    "code": "1778",
+    "name": "Ranolazine Extended Release Tablets 500mg"
+  },
+  {
+    "code": "1784",
+    "name": "Rosuvastatin Tablets IP 40mg"
+  },
+  {
+    "code": "1785",
+    "name": "Rosuvastatin 10mg, Aspirin 75mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "1786",
+    "name": "Rosuvastatin 20mg, Aspirin 75mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "1792",
+    "name": "Sacubitril 24mg and Valsartan 26mg Tablets"
+  },
+  {
+    "code": "1801",
+    "name": "Sitagliptin Phosphate 50mg & Metformin Hydrochloride 1000mg Tablets"
+  },
+  {
+    "code": "1802",
+    "name": "Sitagliptin Phosphate 50mg & Metformin Hydrochloride 500mg Tablets"
+  },
+  {
+    "code": "1803",
+    "name": "Sitagliptin Phosphate Tablets IP 100mg"
+  },
+  {
+    "code": "1804",
+    "name": "Sitagliptin Phosphate Tablets IP 50mg"
+  },
+  {
+    "code": "1807",
+    "name": "Sodium Valproate 333mg and Valproic acid 145mg Controlled Release Tablets"
+  },
+  {
+    "code": "1813",
+    "name": "Telmisartan Tablets IP 80mg"
+  },
+  {
+    "code": "1816",
+    "name": "Telmisartan 40mg, Cilnidipine 10mg and Chlorthalidone 6.25mg Tablets"
+  },
+  {
+    "code": "1819",
+    "name": "Ticagrelor Tablets IP 90 mg"
+  },
+  {
+    "code": "1825",
+    "name": "Torsemide 10mg and Spironolactone 50mg Tablets"
+  },
+  {
+    "code": "1828",
+    "name": "Torsemide Tablets IP 5mg"
+  },
+  {
+    "code": "1841",
+    "name": "Vitamin D3 Oral Solution 60000 IU"
+  },
+  {
+    "code": "1843",
+    "name": "Voglibose 0.2mg, Glimepiride 1mg and Metformin Hydrochloride 500mg (Sustained Release) Tablets"
+  },
+  {
+    "code": "1849",
+    "name": "Vitamin-C Chewable Tablets 500mg"
+  },
+  {
+    "code": "1866",
+    "name": "Silodosin Capsules 8 mg"
+  },
+  {
+    "code": "1868",
+    "name": "Silodosin 8mg and Dutasteride 0.5mg Capsules"
+  },
+  {
+    "code": "1931",
+    "name": "Clonazepam Mouth Dissolving Tablets 0.25 mg"
+  },
+  {
+    "code": "1961",
+    "name": "Methylcobalamin Tablet 1500mcg"
+  },
+  {
+    "code": "1962",
+    "name": "Methylcobalamin Tablet 500mcg"
+  },
+  {
+    "code": "1963",
+    "name": "N-Acetylcysteine 150Mg And Taurine 500Mg Tablets"
+  },
+  {
+    "code": "2003",
+    "name": "Calcium 500mg and Vitamin D3 500IU Tablets IP"
+  },
+  {
+    "code": "2005",
+    "name": "Potassium Nitrate Toothpaste 5% w/w"
+  },
+  {
+    "code": "2006",
+    "name": "Sodium Bicarbonate Tablet 500 mg"
+  },
+  {
+    "code": "2007",
+    "name": "Sodium Bicarbonate Tablet 1000 mg"
+  },
+  {
+    "code": "2038",
+    "name": "Pantoprazole Gastro-Resistance Tablets IP 20mg"
+  },
+  {
+    "code": "2047",
+    "name": "Cholecalciferol Soft Gelatin Capsule 60000 IU"
+  },
+  {
+    "code": "2050",
+    "name": "Amlodipine Tablet IP 10mg"
+  },
+  {
+    "code": "2072",
+    "name": "Atorvastatin 10mg, Aspirin 75mg and Clopidogrel 75mg Capsules"
+  },
+  {
+    "code": "2074",
+    "name": "Atorvastatin 20mg and Aspirin 75mg Capsules IP"
+  },
+  {
+    "code": "2076",
+    "name": "Atorvastatin Tablets IP 5mg"
+  },
+  {
+    "code": "2099",
+    "name": "Dapagliflozin 10mg and Metformin Hydrochloride (Extended Release) 1000mg Tablets"
+  },
+  {
+    "code": "2100",
+    "name": "Dapagliflozin 10mg and Metformin Hydrochloride (Extended Release) 500mg Tablets"
+  },
+  {
+    "code": "2101",
+    "name": "Dapagliflozin Tablets 5mg"
+  },
+  {
+    "code": "2118",
+    "name": "Metoprolol Succinate Extended Release Tablets IP 12.5mg"
+  },
+  {
+    "code": "2132",
+    "name": "Pregabalin (Sustained release) 75mg and Methylcobalamin 1500mcg Tablets"
+  },
+  {
+    "code": "2149",
+    "name": "Pre & Pro-Biotic Capsules (Bacillus Mesentericus - 2M, Clostridium Butyricum - 4M, Lactobacillus Sporogenes - 100M, Streptococcus Faecalis - 60M)"
+  },
+  {
+    "code": "2156",
+    "name": "Bilastine 20mg Montelukast 10mg Tablets"
+  },
+  {
+    "code": "2216",
+    "name": "Guaifenesin 50mg, Terbutaline 1.25 mg and Ambroxol 30 mg Syrup per 5ml (Suger free)"
+  },
+  {
+    "code": "2217",
+    "name": "Guaifenesin 100mg, Terbutaline 1.25 mg and Ambroxol 15mg Syrup per 5ml (Suger free)"
+  },
+  {
+    "code": "2221",
+    "name": "Alpha Ketoanalouge and Essential Amino Acid Tablets"
+  },
+  {
+    "code": "2273",
+    "name": "Dapagliflozin 10mg and Sitagliptin 100mg Tablets"
+  },
+  {
+    "code": "2296",
+    "name": "Calcitriol 0.25mcg, Calcium Carbonate 500mg, Vitamin K27 45mcg, Methylcobalamin 1500mcg, Zinc 7.5mg, Magnesium 50mg and L- Methylfolate 800mcg Capsules"
+  },
+  {
+    "code": "2297",
+    "name": "Calcium (Calcium Carbonate) 1250mg, Vitamin D3 2000 IU, Mecobalamin (Vitamin B12) 1500mcg, L-Methylfolate Calcium (Vitamin B9) 1mg, Pyridoxal-5-Phosphate (Vitamin B6) 20mg Tablets"
+  },
+  {
+    "code": "2364",
+    "name": "Sitagliptin 50mg and Metformin 500mg Extended Release Tablets"
+  },
+  {
+    "code": "2381",
+    "name": "Chyawanprash Special 1Kg Jar"
+  },
+  {
+    "code": "2409",
+    "name": "Dapagliflozin 10mg+ Vildagliptin (Sustained release)100mg Tablets"
+  },
+  {
+    "code": "2433",
+    "name": "Luliconazole Cream IP 1% w/w 30gm"
+  },
+  {
+    "code": "2449",
+    "name": "Oral Rehydration Salts IP (WHO Formula) Orange Flavour Sachet, 21g"
+  },
+  {
+    "code": "5009",
+    "name": "Janaushadhi Suraksha (Adhesive Bandages Washproof)"
+  },
+  {
+    "code": "5010",
+    "name": "Syringe 2 ml with needle 24G"
+  },
+  {
+    "code": "5011",
+    "name": "Syringe 5 ml with needle 24G"
+  },
+  {
+    "code": "5012",
+    "name": "Syringe 10 ml with needle 21G"
+  },
+  {
+    "code": "5097",
+    "name": "Alcohol Swab (Spirit Swab)"
+  },
+  {
+    "code": "6001",
+    "name": "Surgical Rubber Gloves-Disposable, Sterile, 6.5 inch"
+  },
+  {
+    "code": "6002",
+    "name": "Surgical Rubber Gloves-Disposable, Sterile, 7 inch"
+  },
+  {
+    "code": "6007",
+    "name": "Rubber Examination Gloves, Non-sterile (Medium)"
+  },
+  {
+    "code": "6033",
+    "name": "Insulin Syringe (40 units) with 30G needle"
+  },
+  {
+    "code": "8110",
+    "name": "Janaushadhi Bachpan (Baby Diaper (Small))"
+  },
+  {
+    "code": "8111",
+    "name": "Janaushadhi Bachpan (Baby Diaper (New Born))"
+  },
+  {
+    "code": "8121",
+    "name": "Glucometer Test Strip"
+  },
+  {
+    "code": "8141",
+    "name": "Janaushadhi Suvidha (Oxo-Biodegradable Sanitary Napkins Large Size with wings)"
+  },
+  {
+    "code": "8142",
+    "name": "Janaushadhi Suvidha (Oxo-Biodegradable Sanitary Napkins Extra Large (XL) Size with wings)"
+  },
+  {
+    "code": "8145",
+    "name": "Janaushadhi Suvidha (Oxo-Biodegradable Sanitary Napkin regular size with wings)"
+  },
+  {
+    "code": "9007",
+    "name": "Janaushadhi Kavach (Male Latex Condom (1740 Dot))"
+  }
+]

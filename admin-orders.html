@@ -57,6 +57,7 @@
           ><button type="button" data-admin-view="dispatch-report" aria-pressed="false">Dispatch Performance</button
           ><button type="button" data-admin-view="employee-workload" aria-pressed="false">Employee Workload</button
           ><button type="button" data-admin-view="reorder" aria-pressed="false">Reorder Suggestions</button
+          ><button type="button" data-admin-view="shortages" aria-pressed="false">Recurring Shortages</button
           ><button type="button" data-admin-view="customer-history" aria-pressed="false">Customer History</button
           ><button type="button" data-admin-view="exports" aria-pressed="false">Exports</button
           ><button type="button" data-admin-view="alerts" aria-pressed="false">Stock Alerts</button
@@ -66,12 +67,13 @@
             Kendra Profiles</button
           ><button type="button" data-admin-view="demands" aria-pressed="false">Medicine Demand</button
           ><button type="button" data-admin-view="stock" aria-pressed="false">Manage Stock</button
+          ><button type="button" data-admin-view="new-stock" aria-pressed="false">New Stock</button
           ><button type="button" data-admin-view="dockets" aria-pressed="false">Docket Records</button><button type="button" data-admin-view="employee-accounts" aria-pressed="false">Employee Accounts</button><button type="button" data-admin-view="employees" aria-pressed="false">Employee Reports</button><a href="stock-upload.html">↑ Upload Stock File</a>
         </nav>
         <div id="admin-notifications" class="admin-notifications" aria-label="Admin notifications" hidden><strong>Alerts</strong><button type="button" data-notification="new">New orders: <span>—</span></button><button type="button" data-notification="low">Low stock: <span>—</span></button><button type="button" data-notification="pending">Pending dispatch: <span>—</span></button><button type="button" data-notification="reminder" class="pending-reminder">Pending 24+ hours: <span>—</span></button><small id="notification-message" role="status"></small></div>
         <section id="admin-view-dispatch-report" aria-label="Dispatch performance" hidden><section class="insights-card"><p class="priority-eyebrow">DISPATCH</p><h2>Dispatch performance</h2><p class="repeat-note">Orders dispatched in the selected period · on time within 24 hours of order placement · India time, week starts Monday.</p><div class="priority-toolbar"><div class="priority-periods"><button type="button" data-dispatch-period="weekly" aria-pressed="true">This week</button><button type="button" data-dispatch-period="monthly" aria-pressed="false">This month</button></div><button type="button" id="dispatch-refresh">Refresh</button></div><p id="dispatch-message" role="status"></p><div id="dispatch-summary" class="dispatch-summary"></div><div id="dispatch-results"></div><div class="docket-record-paging"><label>Rows per page<select id="dispatch-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="dispatch-prev">← Previous</button><span id="dispatch-page"></span><button type="button" id="dispatch-next">Next →</button></div></section></section>
         <section id="admin-view-employee-workload" aria-label="Employee workload" hidden><section class="insights-card"><p class="priority-eyebrow">TEAM MANAGEMENT</p><h2>Employee workload</h2><p class="repeat-note">Current assignments · Pending: New through Packed · Complete: Dispatched or Delivered. Cancelled orders are shown separately.</p><button type="button" id="workload-refresh">Refresh</button><p id="workload-message" role="status"></p><div id="workload-results"></div></section></section>
-        <section id="admin-view-reorder" aria-label="Reorder suggestions" hidden><section class="insights-card"><h2>Stock reorder suggestions</h2><p class="repeat-note">Low stock ≤ 50 · ordered quantity over the last 30 days · cancelled orders excluded. Ranked by recent demand.</p><button type="button" id="reorder-refresh">Refresh</button> <button type="button" id="purchase-download" disabled>↓ Download purchase list</button> <button type="button" id="purchase-clear" disabled>Clear quantities</button><p id="purchase-message" role="status" aria-live="polite">Download includes all suggestions; purchase quantities are optional.</p><p id="reorder-message" role="status"></p><div id="reorder-results"></div><div class="docket-record-paging" aria-label="Reorder suggestion pages"><label>Rows per page<select id="reorder-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="reorder-prev">← Previous</button><span id="reorder-page"></span><button type="button" id="reorder-next">Next →</button></div></section></section>
+        <section id="admin-view-reorder" aria-label="Reorder suggestions" hidden><section class="insights-card"><h2>Stock reorder suggestions</h2><p class="repeat-note">Low stock ≤ 50 · ordered quantity over the last 30 days · cancelled orders excluded. Ranked by recent demand. Suggested quantity is 30-day demand minus available stock, with a minimum of zero.</p><button type="button" id="reorder-refresh">Refresh</button> <button type="button" id="purchase-download" disabled>↓ Download purchase list</button> <button type="button" id="purchase-clear" disabled>Clear quantities</button> <button type="button" id="purchase-fill" disabled>Use suggested quantities</button><p id="purchase-message" role="status" aria-live="polite">Download includes all suggestions; purchase quantities are optional.</p><p id="reorder-message" role="status"></p><div id="reorder-results"></div><div class="docket-record-paging" aria-label="Reorder suggestion pages"><label>Rows per page<select id="reorder-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="reorder-prev">← Previous</button><span id="reorder-page"></span><button type="button" id="reorder-next">Next →</button></div></section></section>
         <section id="admin-view-customer-history" aria-label="Customer order history" hidden><section class="insights-card"><h2>Customer order history</h2><p class="repeat-note">Orders and current status for the selected store.</p><form id="customer-history-form" class="docket-record-filters"><label>Store code<input name="store" maxlength="100" required placeholder="Enter store code"></label><button type="submit">View history</button></form><p id="customer-history-message" role="status"></p><div id="customer-history-results"></div><div class="docket-record-paging" aria-label="Customer order pages"><label>Rows per page<select id="customer-history-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="customer-history-prev">← Previous</button><span id="customer-history-page"></span><button type="button" id="customer-history-next">Next →</button></div></section></section>
         <section id="admin-view-exports" aria-label="Export records" hidden><section class="insights-card"><h2>Export orders and dockets</h2><p class="repeat-note">Download all records matching the selected filters.</p><form id="records-export-form" class="docket-record-filters"><label>Record type<select name="type"><option value="orders">Orders</option><option value="dockets">Dockets</option></select></label><label>Store code<input name="store" maxlength="100" placeholder="All stores"></label><label>Status<input name="status" maxlength="40" placeholder="All statuses"></label><label>From date<input name="from" type="date"></label><label>To date<input name="to" type="date"></label><button type="submit">↓ Download Excel</button></form><p id="records-export-message" role="status" aria-live="polite"></p></section></section>
         <section id="admin-view-priority" aria-label="Order Priority Online" hidden>
@@ -96,22 +98,108 @@
           </section>
         </section>
         <section id="admin-view-employees" class="employee-workspace-view" aria-label="Employee reports" hidden>
-          <div class="employee-workspace-heading"><div><p class="employee-workspace-eyebrow">WORK ACTIVITY</p><h2>Employee reports</h2><p>Review daily work submitted by your team.</p></div><span class="employee-workspace-badge">ADMIN PANEL</span></div>
-          <section class="insights-card employee-panel employee-progress-panel"><div class="employee-panel-heading"><div><p class="employee-workspace-eyebrow">TEAM PROGRESS</p><h2>Work progress</h2><p>Counts from submitted employee reports, up to the selected date.</p></div><span class="employee-panel-icon" aria-hidden="true">▥</span></div><p class="employee-progress-note">Challans, packing and invoices are separate work counts; they may refer to the same order.</p><form id="employee-report-filter" class="employee-admin-form"><label>Report date<input name="date" type="date" required></label><button class="orders-primary" type="submit">View reports</button></form><div id="employee-progress" aria-live="polite"><p>Loading progress…</p></div></section>
-          <section class="insights-card employee-panel employee-reports-panel"><div class="employee-panel-heading"><div><p class="employee-workspace-eyebrow">WORK ACTIVITY</p><h2>Daily reports</h2><p>Review store-wise work submitted by your team.</p></div><span class="employee-panel-icon" aria-hidden="true">▤</span></div><div id="employee-admin-reports"></div><div class="docket-record-paging" aria-label="Daily report pages"><label>Reports per page <select id="employee-report-limit"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="employee-report-prev">← Previous</button><span id="employee-report-page" aria-live="polite"></span><button type="button" id="employee-report-next">Next →</button><form id="employee-report-jump"><label>Go to page <input name="page" type="number" min="1" step="1" value="1" required></label><button type="submit">Go</button></form></div></section>
+          <div class="employee-workspace-heading"><div><p class="employee-workspace-eyebrow">WORK ACTIVITY</p><h2>Employee reports</h2><p>Review your team’s work from order status updates.</p></div><span class="employee-workspace-badge">ADMIN PANEL</span></div>
+          <section class="insights-card employee-panel employee-progress-panel">
+            <div class="employee-panel-heading"><div><p class="employee-workspace-eyebrow">TEAM PROGRESS</p><h2>Work progress</h2><p>Accepted, Challan Ready, Under Packing and Packed updates through the selected date, in India time.</p></div><span class="employee-panel-icon" aria-hidden="true">▥</span></div>
+            <p class="employee-progress-note">Each stage counts separately. Older updates use the order’s current assignee when the original assignment was not recorded.</p>
+            <form id="employee-report-filter" class="employee-admin-form">
+              <label>Report date<input name="date" type="date" required></label>
+              <label>Progress period<select name="period"><option value="overview">Overview</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+              <button class="orders-primary" type="submit">View reports</button>
+            </form>
+            <div id="employee-progress" aria-live="polite"><p>Loading progress…</p></div>
+          </section>
+          <section class="insights-card employee-panel employee-reports-panel"><div class="employee-panel-heading"><div><p class="employee-workspace-eyebrow">WORK ACTIVITY</p><h2>Daily reports</h2><p>Order activity by store for the selected date.</p></div><span class="employee-panel-icon" aria-hidden="true">▤</span></div><div id="employee-admin-reports"></div><div class="docket-record-paging" aria-label="Daily report pages"><label>Reports per page <select id="employee-report-limit"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="employee-report-prev">← Previous</button><span id="employee-report-page" aria-live="polite"></span><button type="button" id="employee-report-next">Next →</button><form id="employee-report-jump"><label>Go to page <input name="page" type="number" min="1" step="1" value="1" required></label><button type="submit">Go</button></form></div></section>
         </section>
         <section id="admin-view-dockets" aria-label="Docket records" hidden>
 <section class="insights-card"><h2>Docket Records</h2><p>Daily records by dispatch date. Latest dispatches first.</p>
 <form id="docket-record-search" class="docket-record-filters"><label>Search<input name="q" placeholder="Store code, mobile, docket, courier or owner"></label><label>Dispatch date<select id="docket-record-date"><option value="">All dates</option></select></label><button type="submit">Search</button><button type="button" id="docket-record-refresh">Refresh</button></form>
 <p id="docket-record-message" role="status"></p><div class="docket-record-table"><table><thead><tr><th aria-sort="descending"><button type="button" data-docket-sort="dispatch_date">Dispatch date <span aria-hidden="true">↓</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="organization">Store code <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="store_owner">Owner <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="mobile">Mobile <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="docket_no">Docket / Invoice <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="courier">Courier <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="tracking">Tracking / AWB <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="status">Status <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="boxes">Boxes <span aria-hidden="true">↕</span></button></th><th aria-sort="none"><button type="button" data-docket-sort="items">Items <span aria-hidden="true">↕</span></button></th></tr></thead><tbody id="docket-record-rows"></tbody></table></div>
 <div class="docket-record-paging" aria-label="Docket record pages"><label>Rows per page <select id="docket-record-limit"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="docket-record-prev">← Previous</button><span id="docket-record-page" aria-live="polite"></span><button type="button" id="docket-record-next">Next →</button><form id="docket-record-jump"><label>Go to page <input name="page" type="number" min="1" step="1" value="1" required></label><button type="submit">Go</button></form></div></section></section>
+        <section id="admin-view-shortages" aria-labelledby="shortage-title" hidden>
+          <div class="insights-card">
+            <h2 id="shortage-title">Recurring stock shortages</h2>
+            <p class="repeat-note">A shortage starts when a drug code has zero available quantity across its batches. Click History to see the dates and duration of each shortage.</p>
+            <form id="shortage-filter" class="alert-search-form">
+              <label>Search <input name="q" type="search" maxlength="100" placeholder="Drug code or medicine"></label>
+              <label>Medicine list <select name="top400"><option value="0">All medicines</option><option value="1">Top 400 only</option></select></label>
+              <label>Shortages <select name="repeated"><option value="0">All observed shortages</option><option value="1">Recurring only (2 or more)</option></select></label>
+              <button type="submit">Apply</button>
+            </form>
+            <p id="shortage-message" role="status"></p>
+            <div id="shortage-results"></div>
+            <div id="shortage-pagination" class="orders-paging" hidden>
+              <button type="button" id="shortage-prev">← Previous</button>
+              <span id="shortage-page"></span>
+              <button type="button" id="shortage-next">Next →</button>
+            </div>
+            <div id="shortage-history" hidden tabindex="-1">
+              <h3 id="shortage-history-title"></h3>
+              <p id="shortage-history-message" role="status"></p>
+              <div id="shortage-periods"></div>
+              <div class="orders-paging">
+                <button type="button" id="shortage-history-prev">← Previous</button>
+                <span id="shortage-history-page"></span>
+                <button type="button" id="shortage-history-next">Next →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="admin-view-new-stock" aria-labelledby="new-stock-title" hidden>
+          <div class="insights-card new-stock-panel">
+            <h2 id="new-stock-title">New Stock</h2>
+            <p class="repeat-note">Replace the batch list shown in this tab. For live inventory, use <a href="stock-upload.html">Upload Stock File</a>.</p>
+            <div class="new-stock-workflow">
+              <form id="new-stock-form" class="new-stock-upload">
+                <h3>Upload Excel</h3>
+                <label for="new-stock-file">Excel file <span>(.xlsx, up to 2 MB)</span></label>
+                <input id="new-stock-file" name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+                <button type="submit" id="new-stock-preview">Preview changes</button>
+              </form>
+              <div class="new-stock-preview">
+                <h3>Replacement preview</h3>
+                <div id="new-stock-changes" role="status" data-state="idle">Choose an Excel file to see what will change.</div>
+                <button type="button" id="new-stock-confirm" hidden>Confirm replacement</button>
+              </div>
+            </div>
+            <div class="new-stock-list-header">
+              <div>
+                <h3 id="new-stock-list-title">Saved batch list</h3>
+                <p id="new-stock-message" role="status"></p>
+              </div>
+              <label id="new-stock-search-controls" hidden>Search New Stock
+                <input id="new-stock-search" type="search" placeholder="Drug code, medicine, batch, HSN or expiry" maxlength="150" />
+              </label>
+            </div>
+            <div id="new-stock-results"></div>
+            <div id="new-stock-paging" class="docket-record-paging" aria-label="New Stock pages" hidden>
+              <label>Rows per page
+                <select id="new-stock-size">
+                  <option>10</option><option>20</option><option selected>25</option>
+                  <option>50</option><option>100</option><option>200</option>
+                </select>
+              </label>
+              <div class="new-stock-page-nav">
+                <button id="new-stock-prev" type="button">← Previous</button>
+                <span id="new-stock-page" aria-live="polite"></span>
+                <button id="new-stock-next" type="button">Next →</button>
+              </div>
+              <form id="new-stock-jump">
+                <label>Go to page
+                  <input id="new-stock-jump-input" type="number" inputmode="numeric" min="1" step="1" value="1" required />
+                </label>
+                <button type="submit">Go</button>
+              </form>
+            </div>
+          </div>
+        </section>
 <section id="admin-view-stock" aria-label="Manage uploaded stock" hidden>
           <section class="insights-card">
             <p class="manage-stock-eyebrow">INVENTORY CONTROL</p>
             <h2>Manage uploaded stock</h2>
             <p>
-              Matching DC, batch, expiry and pack size are merged with total quantity. Remove a row
-              to remove all its source records. A new stock upload can add them again.
+              Matching DC, expiry and pack size are grouped; batch numbers and total quantity are shown together. Remove a row
+              to remove all its listed batches. A new stock upload can add them again.
             </p>
             <form id="manage-stock-search" class="alert-search-form">
               <label
@@ -175,6 +263,7 @@
         <section id="admin-view-demands" aria-label="Unavailable medicine demand" hidden>
           <section class="insights-card">
             <h2>Unavailable medicine demand</h2>
+            <div id="admin-demand-stock-matches" role="status"></div>
             <form id="admin-demand-search" class="alert-search-form">
               <label
                 >Search<input
@@ -192,8 +281,11 @@
                 </select></label
               ><button type="submit">Search</button>
             </form>
+            <div id="admin-demand-loader" class="demand-loader" role="status" hidden>
+              <span class="medicine-spinner" aria-hidden="true"></span>
+              <span class="demand-loader-text">Loading demand requests…</span>
+            </div>
             <p id="admin-demand-message" role="status"></p>
-            
             <div id="admin-demands"></div>
             <div class="orders-paging"><div class="demand-page-settings"><label>Rows per page<select id="admin-demand-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label></div>
               <button id="admin-demand-previous" type="button">← Previous</button
@@ -293,7 +385,7 @@
                     min="1"
                     max="1000000"
                     value="50" /></label
-                ><button id="alert-apply">Apply</button>
+                ><button id="alert-apply">Apply</button><div id="alert-presets" role="group" aria-label="Near-expiry report periods"><button type="button" data-alert-days="30">30 days</button> <button type="button" data-alert-days="60">60 days</button> <button type="button" data-alert-days="90">90 days</button></div>
               </div>
             </header>
             <div id="stock-alerts" class="alert-grid" aria-busy="true">
@@ -327,6 +419,7 @@
         </section>
         <section id="admin-view-orders" aria-label="Orders" hidden>
           <section id="stats" class="orders-stats" aria-label="Order totals"></section>
+          <p id="order-status-export-message" class="order-status-export-message" role="status"></p>
           <section class="orders-toolbar">
             <label
               >Search<input

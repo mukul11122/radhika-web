@@ -50,6 +50,7 @@ const connection = {
       return [state.allocations.includes(args[0]) ? [{ request_id: args[0] }] : []];
     if (sql.startsWith('SELECT payload FROM stock_snapshot'))
       return [[{ payload: JSON.stringify(state.snapshot) }]];
+    if (sql.includes('FROM stock_shortage_products')) return [[]];
     if (sql.startsWith('UPDATE stock_snapshot')) state.snapshot = JSON.parse(args[0]);
     if (sql.startsWith('INSERT INTO stock_allocations')) state.allocations.push(args[0]);
     if (sql.startsWith('UPDATE stock_requests')) state.requests[args[1]].sent = args[0];

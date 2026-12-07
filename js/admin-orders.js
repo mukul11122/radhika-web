@@ -28,6 +28,7 @@
   const visibleOrders = new Map(),
     exportingOrders = new Set();
   let bulkUpdating = false;
+  let statusExporting = false;
   let dashboardData = null,
     dashboardExporting = false;
   let lowExporting = false,
@@ -91,7 +92,22 @@
     $('logout').hidden = true;
     page = 1; overdueOnly = false; pendingOnly = false; reminderOnly = false; orderEmployees = []; $('dashboard-overdue').hidden = true;
     $('orders').replaceChildren();
+    $('order-status-export-message').textContent = '';
     $('manage-stock-results').replaceChildren();
+    newStockSnapshot = null;
+    newStockPage = 1;
+    newStockSort = '';
+    newStockDirection = 1;
+    $('new-stock-form').reset();
+    clearNewStockPreview();
+    $('admin-demand-stock-matches').replaceChildren();
+    $('shortage-results').replaceChildren();
+    $('shortage-periods').replaceChildren();
+    $('shortage-history').hidden = true;
+    $('new-stock-search').value = '';
+    $('new-stock-size').value = '25';
+    $('new-stock-message').textContent = '';
+    renderNewStock();
     managedStock = null;
     managedSelection.clear();
     $('operations-content').replaceChildren();
@@ -125,7 +141,7 @@
       cache: 'no-store',
       headers: {
         Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...options.headers,
       },
     });
@@ -205,6 +221,25 @@
     const employeeDisabled = orderEmployeesAvailable ? '' : ' disabled';
     return '<div class="workflow-summary">' + age + '<span class="workflow-priority priority-' + priority.toLowerCase() + '">' + priority + ' priority</span><span>Assigned: ' + esc(o.employee_name || 'Unassigned') + '</span>' + (overdue ? '<span class="workflow-overdue">Overdue · 24+ hours in ' + esc(o.status) + '</span>' : '') + '</div><div class="workflow-fields"><label>Assign employee<select data-workflow-employee' + employeeDisabled + '><option value="">Unassigned</option>' + former + options + '</select></label><label>Priority<select data-workflow-priority>' + ['High','Normal','Low'].map(p => '<option' + (p === priority ? ' selected' : '') + '>' + p + '</option>').join('') + '</select></label><button type="button" data-workflow-save' + employeeDisabled + '>Save</button></div>' + (orderEmployeesAvailable ? '' : '<small class="workflow-warning">Employee list unavailable. Refresh orders to retry.</small>');
   }
+  function mobileContact(mobile, prefix = '') {
+    const display = String(mobile ?? '').trim();
+    const compact = display.replace(/[\s().-]/g, '');
+    const local = compact.match(/^(?:\+?91|0)?([1-9]\d{9})$/)?.[1];
+    const link = local ? `
+      <a class="order-whatsapp" href="https://wa.me/91${local}" target="_blank" rel="noopener noreferrer"
+        aria-label="Chat on WhatsApp with ${esc(display)}" title="Chat on WhatsApp">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true" focusable="false">
+          <path d="M21 11.8a9 9 0 0 1-13.4 7.9L3 21l1.3-4.5A9 9 0 1 1 21 11.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M9.4 7.2c.4 0 .6.1.8.5l.9 2c.1.3 0 .6-.2.8l-.7.7c.6 1.2 1.6 2.2 2.9 2.8l.8-.8c.2-.2.5-.3.8-.2l1.9.9c.4.2.5.4.5.7 0 1-.9 1.8-2.1 1.8-3.3-.2-7.4-4.3-7.4-7.2 0-1.1.7-2 1.8-2Z" fill="currentColor"/>
+        </svg>
+      </a>` : '';
+    return `<span class="mobile-contact"><span>${esc(prefix + (display || '—'))}</span>${link}</span>`;
+  }
+
+  function orderMobile(mobile) {
+    return `<p class="order-mobile">${mobileContact(mobile, 'Mobile: ')}</p>`;
+  }
+
   function card(o) {
     const transitions = {
       New: 'Accepted',
@@ -216,8 +251,14 @@
     };
     const next = transitions[o.status];
     const cancellation = ['New', 'Accepted', 'Challan Ready', 'Under Packing', 'Packed'].includes(o.status);
-    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Sr. No. ${esc(o.serialNumber ?? "—")} · Store <button type="button" class="store-history-link" data-store-history="${esc(displayStoreCode(o.storeCode))}">${esc(displayStoreCode(o.storeCode))}</button></h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket || o.courier ? `<p>Dispatch: ${esc([o.courier, o.docket].filter(Boolean).join(' · '))}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
-    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Store ${esc(displayStoreCode(o.storeCode))}</h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header><p>Mobile: ${esc(o.mobile)}</p><p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket ? `<p>Dispatch: ${esc(o.courier)} · ${esc(o.docket)}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
+    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Sr. No. ${esc(o.serialNumber ?? "—")} · Store <button type="button" class="store-history-link" data-store-history="${esc(displayStoreCode(o.storeCode))}">${esc(displayStoreCode(o.storeCode))}</button></h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header>${orderMobile(o.mobile)}<p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket || o.courier ? `<p>Dispatch: ${esc([o.courier, o.docket].filter(Boolean).join(' · '))}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
+    return `<article class="order-card" data-id="${esc(o.id)}"><label class="bulk-order-select"><input type="checkbox" data-select-order="${esc(o.id)}" aria-label="Select order ${esc(o.id)}"> Select order</label><header><div><h2>Store ${esc(displayStoreCode(o.storeCode))}</h2><small>${esc(new Date(o.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</small></div><span class="order-badge">${esc(o.status)}</span></header>${orderMobile(o.mobile)}<p class="order-ref">Reference: ${esc(o.id)}</p><small>Email delivery: ${o.sent.length}/3 recipients</small>${workflowControls(o)}<div class="order-download"><button type="button" class="order-track-link" data-order-track="${esc(o.id)}">Track Docket</button><button type="button" data-order-excel="${esc(o.id)}">↓ Download Excel</button>${o.unavailableItems?.length ? `<button type="button" data-order-unavailable="${esc(o.id)}">↓ Download Not Available (${o.unavailableItems.length})</button>` : ''}</div><div class="order-tracking-result" role="status" aria-live="polite" hidden></div><details class="order-items"><summary data-order-items="${esc(o.id)}">View medicines (${o.itemCount ?? o.items?.length ?? 0})</summary><div data-order-items-content></div></details><details class="order-history"><summary data-order-history="${esc(o.id)}">View order history</summary><div data-order-history-content="${esc(o.id)}"></div></details>${o.contactProfile ? `<p class="order-delivery">Delivery: ${esc([o.contactProfile.contactName, o.contactProfile.address, o.contactProfile.city, o.contactProfile.state, o.contactProfile.pincode, o.contactProfile.dlForm20 ? 'DL Form 20: ' + o.contactProfile.dlForm20 : '', o.contactProfile.dlForm21 ? 'DL Form 21: ' + o.contactProfile.dlForm21 : '', o.contactProfile.gst ? 'GSTIN: ' + o.contactProfile.gst : ''].filter(Boolean).join(' · '))}</p>` : ''}${o.docket ? `<p>Dispatch: ${esc(o.courier)} · ${esc(o.docket)}</p>` : ''}${o.note ? `<p class="order-note">${esc(o.note)}</p>` : ''}${next || cancellation ? `<div class="order-action-fields">${o.status === 'Packed' ? '<label>Courier (optional)<input data-courier maxlength="100"></label><label>Docket number (optional)<input data-docket maxlength="100"></label>' : ''}<label>Note / cancellation reason<textarea data-note rows="2" maxlength="1000" placeholder="Required when cancelling"></textarea></label></div><div class="order-actions">${next ? `<button class="orders-primary" data-status="${next}">Mark ${next}</button>` : ''}${cancellation ? '<button class="cancel-order" data-status="Cancelled">Cancel & return stock</button>' : ''}</div>` : ''}</article>`;
+  }
+  function orderStatusCard(label, count, active, filter, exportKey) {
+    return `<div class="orders-stat order-status-card">
+      <button type="button" class="order-status-filter" ${filter} aria-pressed="${active}"><span>${label}</span><strong>${count}</strong></button>
+      <button type="button" class="order-status-excel" data-status-export="${exportKey}" aria-label="Download Excel for ${label}" ${statusExporting ? 'disabled' : ''}>↓ Download Excel</button>
+    </div>`;
   }
   async function load() {
     if (!token || busy) return;
@@ -263,12 +304,11 @@
       $('orders-active-filter').hidden = !pendingOnly && !overdueOnly && !reminderOnly;
       $('orders-active-filter').textContent = reminderOnly ? 'Showing orders pending 24+ hours since placement. Select All to clear.' : overdueOnly ? 'Showing overdue orders. Select the overdue tile again to clear.' : pendingOnly ? 'Showing orders pending dispatch. Select a status or refresh the page to clear.' : '';
       const allCount = out.stats.reduce((total, row) => total + (['Cancelled', 'Delivered'].includes(row.status) ? 0 : Number(row.count) || 0), 0);
-      $('stats').innerHTML = '<button type="button" class="orders-stat" data-order-filter="" aria-pressed="' + (!$('status-filter').value && !pendingOnly && !overdueOnly && !reminderOnly) + '"><span>All</span><strong>' + allCount + '</strong></button>' + states
-        .map(
-          (status) =>
-            `<button type="button" class="orders-stat" data-order-filter="${status}" aria-pressed="${!pendingOnly && !overdueOnly && !reminderOnly && $('status-filter').value === status}"><span>${status}</span><strong>${out.stats.find((r) => r.status === status)?.count || 0}</strong></button>`
-        )
-        .join('') + '<button type="button" class="orders-stat overdue-stat" data-overdue-filter aria-pressed="' + overdueOnly + '"><span>Overdue · 24+ hours</span><strong>' + (Number(out.overdueTotal) || 0) + '</strong></button>';
+      const statusActive = !pendingOnly && !overdueOnly && !reminderOnly;
+      $('stats').innerHTML = orderStatusCard('All', allCount, statusActive && !$('status-filter').value, 'data-order-filter=""', '') + states.map(status =>
+        orderStatusCard(status, Number(out.stats.find(row => row.status === status)?.count) || 0,
+          statusActive && $('status-filter').value === status, `data-order-filter="${status}"`, status)
+      ).join('') + orderStatusCard('Overdue · 24+ hours', Number(out.overdueTotal) || 0, overdueOnly, 'data-overdue-filter', 'Overdue');
       visibleOrders.clear();
       out.orders.forEach((order) => visibleOrders.set(order.id, order));
       $('orders').innerHTML =
@@ -712,16 +752,16 @@
       medicineLoading = false;
       $('dashboard-excel').disabled = dashboardExporting;
       $('dashboard-summary').innerHTML = [
-        ['Today’s orders', data.todayOrders],
-        ['Pending dispatch', data.pendingDispatch],
-        ['Estimated value · Today', money(data.estimatedValues.today)],
-        ['Estimated value · This week (Mon–Sun)', money(data.estimatedValues.weekly)],
-        ['Estimated value · This month', money(data.estimatedValues.monthly)],
-        ['Estimated value · This year', money(data.estimatedValues.yearly)],
+        ['orders', 'Today’s orders', data.todayOrders],
+        ['dispatch', 'Pending dispatch', data.pendingDispatch],
+        ['today', 'Estimated value · Today', money(data.estimatedValues.today)],
+        ['week', 'Estimated value · This week (Mon–Sun)', money(data.estimatedValues.weekly)],
+        ['month', 'Estimated value · This month', money(data.estimatedValues.monthly)],
+        ['year', 'Estimated value · This year', money(data.estimatedValues.yearly)],
       ]
         .map(
-          ([label, value]) =>
-            '<div class="orders-stat"><span>' +
+          ([metric, label, value]) =>
+            '<div class="orders-stat" data-metric="' + metric + '"><span>' +
             esc(label) +
             '</span><strong>' +
             esc(value) +
@@ -800,6 +840,9 @@
       );
       alertPages = data.pages;
       alertSettings = { days: data.days, low: data.low };
+      $('alert-presets').querySelectorAll('[data-alert-days]').forEach(button => {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.alertDays) === Number(data.days)));
+      });
       const panels = [
         ['lowStock', 'Low stock', ['DC', 'Medicine', 'QTY'], (r) => [r.code, r.name, r.quantity]],
         [
@@ -917,6 +960,12 @@
     if (alertsBusy) return;
     alertPages = { lowStock: 1, expiring: 1, expired: 1 };
     loadAlerts();
+  };
+  $('alert-presets').onclick = event => {
+    const button = event.target.closest('[data-alert-days]');
+    if (!button || alertsBusy) return;
+    $('alert-days').value = button.dataset.alertDays;
+    $('alert-apply').click();
   };
   $('stock-alerts').addEventListener('change', (event) => {
     const select = event.target.closest('[data-alert-size]');
@@ -1099,23 +1148,28 @@
   const purchaseSelection = new Map();
   let purchaseExporting = false;
   let reorderSort = 'recentDemand', reorderDirection = 'desc';
-  function featureTable(headers, rows) { return '<div class="priority-table"><table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
+  function featureTable(headers, rows, headerCell = label => '<th>' + esc(label) + '</th>') {
+    return '<div class="priority-table"><table><thead><tr>' + headers.map(headerCell).join('') +
+      '</tr></thead><tbody>' + rows.map(row => '<tr>' +
+        row.map(value => '<td>' + esc(value ?? '') + '</td>').join('') + '</tr>'
+      ).join('') + '</tbody></table></div>';
+  }
   function renderFeaturePage(kind) {
     const isReorder = kind === 'reorder', rows = isReorder ? reorderRows : customerRows, size = Number($(kind + '-size').value), pages = Math.max(1, Math.ceil(rows.length / size));
     let page = isReorder ? reorderPage : customerPage; page = Math.min(Math.max(1, page), pages); if (isReorder) reorderPage = page; else customerPage = page;
     const sorted = isReorder ? rows.map((row,index) => ({row,index})).sort((a,b) => {
       const valueOf = row => reorderSort === 'purchase' ? Number(purchaseSelection.get(String(row.code)) || 0) : row[reorderSort];
       const left = valueOf(a.row), right = valueOf(b.row);
-      const value = ['quantity','recentDemand','purchase'].includes(reorderSort) ? Number(left || 0) - Number(right || 0) : String(left ?? '').localeCompare(String(right ?? ''), 'en', {numeric:true,sensitivity:'base'});
+      const value = ['quantity','recentDemand','suggested','purchase'].includes(reorderSort) ? Number(left || 0) - Number(right || 0) : String(left ?? '').localeCompare(String(right ?? ''), 'en', {numeric:true,sensitivity:'base'});
       return (reorderDirection === 'asc' ? value : -value) || a.index - b.index;
     }).map(item => item.row) : rows;
     const part = sorted.slice((page - 1) * size, page * size);
-    $(kind + '-results').innerHTML = !rows.length ? '<div class="medicine-state" role="status">No matching records found.</div>' : isReorder ? '<div class="priority-table"><table><thead><tr>' + [['code','DC'],['name','Medicine'],['quantity','Available'],['recentDemand','Ordered · 30 days'],['purchase','Purchase quantity']].map(([key,label]) => '<th scope="col" aria-sort="' + (reorderSort === key ? (reorderDirection === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-priority-sort="' + key + '">' + label + ' <span aria-hidden="true">' + (reorderSort === key ? (reorderDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>').join('') + '</tr></thead><tbody>' + part.map(r => '<tr><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.quantity) + '</td><td>' + esc(r.recentDemand) + '</td><td><input class="purchase-quantity" type="number" min="1" step="1" inputmode="numeric" data-purchase-quantity="' + esc(r.code) + '" aria-label="Purchase quantity for ' + esc(r.name) + '" value="' + esc(purchaseSelection.get(String(r.code)) || '') + '"></td></tr>').join('') + '</tbody></table></div>' : featureTable(['Order date · IST','Order reference','Current status','Items'],part.map(r => [new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),r.id,r.status,r.items]));
+    $(kind + '-results').innerHTML = !rows.length ? '<div class="medicine-state" role="status">No matching records found.</div>' : isReorder ? '<div class="priority-table"><table><thead><tr>' + [['code','DC'],['name','Medicine'],['quantity','Available'],['recentDemand','Ordered · 30 days'],['suggested','Suggested quantity'],['purchase','Purchase quantity']].map(([key,label]) => '<th scope="col" aria-sort="' + (reorderSort === key ? (reorderDirection === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-priority-sort="' + key + '">' + label + ' <span aria-hidden="true">' + (reorderSort === key ? (reorderDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>').join('') + '</tr></thead><tbody>' + part.map(r => '<tr><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.quantity) + '</td><td>' + esc(r.recentDemand) + '</td><td>' + esc(r.suggested) + '</td><td><input class="purchase-quantity" type="number" min="1" step="1" inputmode="numeric" data-purchase-quantity="' + esc(r.code) + '" aria-label="Purchase quantity for ' + esc(r.name) + '" value="' + esc(purchaseSelection.get(String(r.code)) || '') + '"></td></tr>').join('') + '</tbody></table></div>' : featureTable(['Order date · IST','Order reference','Current status','Items'],part.map(r => [new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),r.id,r.status,r.items]));
     $(kind + '-page').textContent = 'Page ' + page + ' of ' + pages + ' · ' + rows.length + ' records'; $(kind + '-prev').disabled = page <= 1; $(kind + '-next').disabled = page >= pages;
   }
-  async function loadReorder() { const seq = ++featureSeq, epoch = authEpoch; reorderRows = []; updatePurchaseControls(); $('reorder-results').replaceChildren(); $('reorder-message').textContent = 'Loading suggestions…'; try { const d = await request('/api/admin/reorder-suggestions'); if (seq !== featureSeq || epoch !== authEpoch) return; reorderRows = d.items; const validCodes = new Set(reorderRows.map(row => String(row.code))); for(const code of purchaseSelection.keys()) if(!validCodes.has(code)) purchaseSelection.delete(code); reorderPage = 1; renderFeaturePage('reorder'); updatePurchaseControls(); $('reorder-message').textContent = reorderRows.length + ' low-stock medicines'; } catch(e) { if(seq === featureSeq && epoch === authEpoch) $('reorder-message').textContent = e.message; } }
+  async function loadReorder() { const seq = ++featureSeq, epoch = authEpoch; reorderRows = []; updatePurchaseControls(); $('reorder-results').replaceChildren(); $('reorder-message').textContent = 'Loading suggestions…'; try { const d = await request('/api/admin/reorder-suggestions'); if (seq !== featureSeq || epoch !== authEpoch) return; reorderRows = d.items.map(row => ({ ...row, suggested: Math.max(0, Math.ceil(Number(row.recentDemand) - Number(row.quantity))) })); const validCodes = new Set(reorderRows.map(row => String(row.code))); for(const code of purchaseSelection.keys()) if(!validCodes.has(code)) purchaseSelection.delete(code); reorderPage = 1; renderFeaturePage('reorder'); updatePurchaseControls(); $('reorder-message').textContent = reorderRows.length + ' low-stock medicines'; } catch(e) { if(seq === featureSeq && epoch === authEpoch) $('reorder-message').textContent = e.message; } }
   async function loadCustomer(store) { const seq = ++featureSeq, epoch = authEpoch; $('customer-history-results').replaceChildren(); $('customer-history-message').textContent = 'Loading history…'; try { const d = await request('/api/admin/customer-orders?' + new URLSearchParams({store})); if(seq !== featureSeq || epoch !== authEpoch) return; customerRows = d.items; customerPage = 1; renderFeaturePage('customer-history'); $('customer-history-message').textContent = 'Store ' + d.store + ' · ' + customerRows.length + ' orders'; } catch(e) { if(epoch === authEpoch) $('customer-history-message').textContent = e.message; } }
-  function updatePurchaseControls() { $('purchase-download').disabled = purchaseExporting || !reorderRows.length; $('purchase-clear').disabled = !purchaseSelection.size; $('purchase-message').textContent = purchaseSelection.size + (purchaseSelection.size === 1 ? ' medicine' : ' medicines') + ' with quantities · Download includes all suggestions; quantities are optional.'; }
+  function updatePurchaseControls() { $('purchase-download').disabled = purchaseExporting || !reorderRows.length; $('purchase-clear').disabled = !purchaseSelection.size; $('purchase-fill').disabled = !reorderRows.some(row => row.suggested > 0 && !purchaseSelection.has(String(row.code))); $('purchase-message').textContent = purchaseSelection.size + (purchaseSelection.size === 1 ? ' medicine' : ' medicines') + ' with quantities · Download includes all suggestions; quantities are optional.'; }
   $('reorder-results').addEventListener('click', event => {
     const button = event.target.closest('[data-priority-sort]'); if (!button) return;
     const key = button.dataset.prioritySort;
@@ -1125,6 +1179,14 @@
   });
   $('reorder-results').addEventListener('input', e => { const input=e.target.closest('[data-purchase-quantity]'); if(!input)return; const code=input.dataset.purchaseQuantity; if(input.value !== '') purchaseSelection.set(code,input.value); else purchaseSelection.delete(code); updatePurchaseControls(); });
   $('reorder-results').addEventListener('keydown', e => { if (e.target.matches('[data-purchase-quantity]') && ['ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault(); });
+  $('purchase-fill').onclick = () => {
+    for (const row of reorderRows) {
+      const code = String(row.code);
+      if (row.suggested > 0 && !purchaseSelection.has(code)) purchaseSelection.set(code, String(row.suggested));
+    }
+    renderFeaturePage('reorder');
+    updatePurchaseControls();
+  };
   $('purchase-clear').onclick = () => { purchaseSelection.clear(); renderFeaturePage('reorder'); updatePurchaseControls(); };
   $('purchase-download').onclick = async () => { if (!reorderRows.length || purchaseExporting) return; const chosen = reorderRows.slice(); if([...purchaseSelection.values()].some(value => !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))) { $('purchase-message').textContent = 'Enter a whole-number purchase quantity greater than zero, or leave it blank.'; return; } purchaseExporting=true;updatePurchaseControls();try { await loadOrderExcel(); const book=new ExcelJS.Workbook(), sheet=book.addWorksheet('Purchase list'); sheet.columns=[{header:'DC',key:'code',width:18},{header:'Medicine',key:'name',width:58},{header:'Available quantity',key:'quantity',width:22},{header:'Ordered last 30 days',key:'recentDemand',width:24},{header:'Purchase quantity',key:'purchase',width:22}];chosen.forEach(row=>sheet.addRow({...row,purchase:purchaseSelection.has(String(row.code)) ? Number(purchaseSelection.get(String(row.code))) : null}));sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];const bytes=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download='Purchase-List-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date())+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('purchase-message').textContent=chosen.length+' medicines exported.';} catch(error){$('purchase-message').textContent=error.message||'Purchase list could not be downloaded.'}finally{purchaseExporting=false;$('purchase-download').disabled=!reorderRows.length;} };
   $('reorder-refresh').onclick = loadReorder;
@@ -1210,8 +1272,10 @@
     if (view === 'dockets' && token) loadDocketRecords();
     if ((view === 'employees' || view === 'employee-accounts') && token) Promise.all([loadSectionScript('js/employee-progress.js'), loadSectionScript('js/employee-admin.js')]).then(() => { if (token && document.querySelector('[data-admin-view="' + view + '"]').getAttribute('aria-pressed') === 'true') EmployeeAdmin.load(request, view); }).catch(error => { const box = $('admin-view-' + view); box.insertAdjacentText('beforeend', error.message); });
     if (view === 'stock' && token) loadManagedStock();
+    if (view === 'new-stock' && token) loadNewStock();
+    if (view === 'shortages' && token) loadShortages();
     if (view === 'alerts' && token && !alertSettings) loadAlerts();
-    for (const name of ['dashboard', 'orders', 'priority', 'docket-priority', 'dispatch-report', 'employee-workload', 'reorder', 'customer-history', 'exports', 'alerts', 'operations', 'kendras', 'demands', 'stock', 'dockets', 'employees', 'employee-accounts'])
+    for (const name of ['dashboard', 'orders', 'priority', 'docket-priority', 'dispatch-report', 'employee-workload', 'reorder', 'shortages', 'customer-history', 'exports', 'alerts', 'operations', 'kendras', 'demands', 'stock', 'new-stock', 'dockets', 'employees', 'employee-accounts'])
       $('admin-view-' + name).hidden = name !== view;
     document
       .querySelectorAll('[data-admin-view]')
@@ -1222,6 +1286,300 @@
   document
     .querySelectorAll('[data-admin-view]')
     .forEach((button) => (button.onclick = () => selectAdminView(button.dataset.adminView)));
+
+  const shortageFilter = $('shortage-filter');
+  const shortageDates = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+  });
+  let shortagePage = 1, shortageHistoryPage = 1, shortageCode = '';
+  let shortageSequence = 0, shortageHistorySequence = 0;
+  let shortageQuery = new URLSearchParams();
+
+  function shortageDuration(ms) {
+    const hours = Math.floor(Math.max(0, Number(ms)) / 3600000);
+    if (!hours) return '<1 hr';
+    if (hours < 24) return hours + ' hr';
+    const days = Math.floor(hours / 24);
+    return days + (days === 1 ? ' day' : ' days') + (hours % 24 ? ' ' + hours % 24 + ' hr' : '');
+  }
+
+  async function loadShortages() {
+    const seq = ++shortageSequence, epoch = authEpoch;
+    const message = $('shortage-message');
+    $('shortage-results').replaceChildren();
+    $('shortage-pagination').hidden = true;
+    $('shortage-history').hidden = true;
+    shortageHistorySequence++;
+    message.textContent = 'Loading shortage history…';
+    try {
+      const query = new URLSearchParams(shortageQuery);
+      query.set('page', shortagePage);
+      const data = await request('/api/admin/stock-shortages?' + query);
+      if (seq !== shortageSequence || epoch !== authEpoch) return;
+      message.textContent = data.since == null ? 'Tracking starts when live stock is available.'
+        : 'Tracking since ' + shortageDates.format(data.since) + ' IST. Shortages already open on first observation are marked in History.';
+      if (data.items.length) {
+        $('shortage-results').innerHTML =
+          '<div class="priority-table"><table><thead><tr><th scope="col">DC</th><th scope="col">Medicine</th><th scope="col">Confirmed shortages</th><th scope="col">Total observed time</th><th scope="col">Current status</th><th scope="col">History</th></tr></thead><tbody>' +
+          data.items.map(row => '<tr><td>' + esc(row.code) + '</td><td>' + esc(row.name) +
+            (Number(row.top400) ? ' <small>· Top 400</small>' : '') + '</td><td>' + esc(row.episodes) +
+            '</td><td>' + esc(shortageDuration(row.duration)) + '</td><td>' +
+            (Number(row.available) ? 'In stock' : 'Out of stock · ' + esc(shortageDuration(Date.now() - Number(row.current_since)))) +
+            '</td><td><button type="button" data-shortage-code="' + esc(row.code) +
+            '" data-shortage-name="' + esc(row.name) + '">History</button></td></tr>').join('') +
+          '</tbody></table></div>';
+      } else if (data.since != null) $('shortage-results').textContent = 'No shortages match these filters.';
+      $('shortage-pagination').hidden = shortagePage === 1 && !data.more;
+      $('shortage-prev').disabled = shortagePage <= 1;
+      $('shortage-next').disabled = !data.more;
+      $('shortage-page').textContent = 'Page ' + shortagePage;
+    } catch (error) {
+      if (seq === shortageSequence && epoch === authEpoch) message.textContent = error.message;
+    }
+  }
+
+  async function loadShortagePeriods() {
+    const seq = ++shortageHistorySequence, epoch = authEpoch;
+    const message = $('shortage-history-message');
+    $('shortage-periods').replaceChildren();
+    $('shortage-history-prev').disabled = $('shortage-history-next').disabled = true;
+    message.textContent = 'Loading shortage periods…';
+    try {
+      const query = new URLSearchParams({code: shortageCode, page: shortageHistoryPage});
+      const data = await request('/api/admin/stock-shortages/periods?' + query);
+      if (seq !== shortageHistorySequence || epoch !== authEpoch) return;
+      $('shortage-periods').innerHTML = featureTable(
+        ['Start · IST', 'Restocked · IST', 'Duration', 'Start record'],
+        data.periods.map(row => [
+          shortageDates.format(Number(row.started_ms)),
+          row.ended_ms == null ? 'Ongoing' : shortageDates.format(Number(row.ended_ms)),
+          shortageDuration(Number(row.ended_ms ?? Date.now()) - Number(row.started_ms)),
+          Number(row.observed_only) ? 'Already out of stock when first observed' : 'Stock reached zero',
+        ])
+      );
+      message.textContent = data.periods.length ? '' : 'No shortage periods recorded.';
+      $('shortage-history-page').textContent = 'Page ' + shortageHistoryPage;
+      $('shortage-history-prev').disabled = shortageHistoryPage <= 1;
+      $('shortage-history-next').disabled = !data.more;
+    } catch (error) {
+      if (seq === shortageHistorySequence && epoch === authEpoch) message.textContent = error.message;
+    }
+  }
+
+  shortageFilter.onsubmit = event => {
+    event.preventDefault();
+    shortageQuery = new URLSearchParams(new FormData(shortageFilter));
+    shortagePage = 1;
+    loadShortages();
+  };
+  $('shortage-prev').onclick = () => { shortagePage--; loadShortages(); };
+  $('shortage-next').onclick = () => { shortagePage++; loadShortages(); };
+  $('shortage-history-prev').onclick = () => { shortageHistoryPage--; loadShortagePeriods(); };
+  $('shortage-history-next').onclick = () => { shortageHistoryPage++; loadShortagePeriods(); };
+  $('shortage-results').onclick = event => {
+    const button = event.target.closest('[data-shortage-code]');
+    if (!button) return;
+    shortageCode = button.dataset.shortageCode;
+    shortageHistoryPage = 1;
+    $('shortage-history-title').textContent = shortageCode + ' · ' + button.dataset.shortageName;
+    $('shortage-history').hidden = false;
+    $('shortage-history').focus();
+    loadShortagePeriods();
+  };
+
+  let newStockSnapshot = null, newStockPage = 1, newStockBusy = false;
+  let newStockPreview = null;
+  let newStockSort = '', newStockDirection = 1;
+  const newStockColumns = [
+    ['code', 'DC'], ['hsn', 'HSN'], ['name', 'Medicine'],
+    ['uom', 'Pack size'], ['batch', 'Batch'], ['expiry', 'Expiry'],
+  ];
+  const newStockCollator = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' });
+  const newStockForm = $('new-stock-form');
+  const newStockSearch = $('new-stock-search');
+  const newStockSize = $('new-stock-size');
+  const newStockJump = $('new-stock-jump');
+  const newStockJumpInput = $('new-stock-jump-input');
+  const newStockResults = $('new-stock-results');
+  function newStockSortValue(row) {
+    const value = String(row[newStockSort] ?? '').trim();
+    if (newStockSort === 'expiry' && /^\d{2}-\d{4}$/.test(value)) {
+      return value.slice(3) + '-' + value.slice(0, 2);
+    }
+    return value;
+  }
+
+  function newStockHeader([key, label]) {
+    const active = newStockSort === key;
+    const sort = newStockDirection === 1 ? 'ascending' : 'descending';
+    const arrow = active ? (newStockDirection === 1 ? '↑' : '↓') : '↕';
+    return '<th scope="col"' + (active ? ' aria-sort="' + sort + '"' : '') +
+      '><button type="button" data-priority-sort="' + key + '">' + label +
+      ' <span aria-hidden="true">' + arrow + '</span></button></th>';
+  }
+
+  function renderNewStock() {
+    if (newStockBusy) {
+      newStockResults.hidden = true;
+      $('new-stock-search-controls').hidden = true;
+      $('new-stock-paging').hidden = true;
+      return;
+    }
+    const items = newStockSnapshot?.items || [];
+    const query = newStockSearch.value.trim().toLowerCase();
+    const matches = query ? items.filter(row =>
+      [row.code, row.hsn, row.name, row.uom, row.batch, row.expiry]
+        .some(value => String(value ?? '').toLowerCase().includes(query))
+    ) : items;
+    const sorted = newStockSort ? [...matches].sort((a, b) => {
+      const left = newStockSortValue(a), right = newStockSortValue(b);
+      if (!left || !right) return Number(!left) - Number(!right);
+      return newStockDirection * newStockCollator.compare(left, right);
+    }) : matches;
+    const size = Number(newStockSize.value);
+    const pages = Math.max(1, Math.ceil(matches.length / size));
+    newStockPage = Math.min(Math.max(1, newStockPage), pages);
+    const start = (newStockPage - 1) * size;
+    const visible = sorted.slice(start, start + size);
+    newStockResults.hidden = false;
+    const scroll = newStockResults.querySelector('.priority-table');
+    const scrollLeft = scroll?.scrollLeft || 0;
+    newStockResults.innerHTML = visible.length
+      ? featureTable(newStockColumns, visible.map(row => newStockColumns.map(([key]) => row[key])), newStockHeader)
+      : items.length ? '<p class="new-stock-empty">No matching batch rows.</p>' : '';
+    if (visible.length) {
+      const table = newStockResults.firstElementChild;
+      table.tabIndex = 0;
+      table.setAttribute('role', 'region');
+      table.setAttribute('aria-labelledby', 'new-stock-list-title');
+      table.scrollLeft = scrollLeft;
+    }
+    $('new-stock-search-controls').hidden = !items.length;
+    $('new-stock-paging').hidden = !items.length;
+    $('new-stock-page').textContent = matches.length
+      ? `Page ${newStockPage} of ${pages} · ${matches.length} batch rows`
+      : '0 matching batch rows';
+    $('new-stock-prev').disabled = newStockPage <= 1;
+    $('new-stock-next').disabled = newStockPage >= pages;
+    newStockJumpInput.max = pages;
+    newStockJumpInput.value = newStockPage;
+    newStockJumpInput.disabled = pages <= 1;
+    newStockJump.querySelector('button').disabled = pages <= 1;
+  }
+
+  function clearNewStockPreview() {
+    newStockPreview = null;
+    $('new-stock-confirm').hidden = true;
+    const message = $('new-stock-changes');
+    message.dataset.state = 'idle';
+    message.textContent = 'Choose an Excel file to see what will change.';
+  }
+
+  async function previewNewStock() {
+    if (!token || employeeMode || newStockBusy) return;
+    const file = $('new-stock-file').files[0];
+    clearNewStockPreview();
+    if (!file) return;
+    const epoch = authEpoch;
+    const message = $('new-stock-changes');
+    const formData = new FormData();
+    formData.append('file', file);
+    message.dataset.state = 'loading';
+    message.textContent = 'Checking Excel and comparing batches…';
+    try {
+      const data = await request('/api/admin/new-stock/preview', { method: 'POST', body: formData });
+      if (epoch !== authEpoch || $('new-stock-file').files[0] !== file) return;
+      newStockPreview = { file, version: data.version };
+      const { added, updated, removed, unchanged } = data.changes;
+      message.dataset.state = 'ready';
+      message.innerHTML = Object.entries({ added, updated, removed, unchanged }).map(([label, count]) =>
+        '<span class="new-stock-count" data-kind="' + label + '"><strong>' + esc(count) +
+        '</strong> <span>' + label + '</span></span>'
+      ).join(' ');
+      $('new-stock-confirm').hidden = false;
+    } catch (error) {
+      if (epoch === authEpoch && $('new-stock-file').files[0] === file) {
+        message.dataset.state = 'error';
+        message.textContent = error.message;
+      }
+    }
+  }
+
+  async function loadNewStock(preview) {
+    if (!token || employeeMode || newStockBusy) return;
+    const epoch = authEpoch;
+    const status = $('new-stock-message');
+    const button = $('new-stock-preview');
+    const formData = preview ? new FormData() : null;
+    if (formData) formData.append('file', preview.file);
+    newStockBusy = true;
+    button.disabled = true;
+    $('new-stock-file').disabled = true;
+    $('new-stock-confirm').disabled = true;
+    status.dataset.state = 'loading';
+    status.textContent = formData ? 'Replacing the list with the new Excel file…' : 'Loading New Stock…';
+    renderNewStock();
+    try {
+      const data = await request('/api/admin/new-stock', formData ? {
+        method: 'POST', body: formData, headers: { 'X-New-Stock-Version': preview.version },
+      } : {});
+      newStockSnapshot = data.snapshot;
+      newStockPage = 1;
+      status.dataset.state = formData ? 'success' : 'ready';
+      if (formData) newStockSearch.value = '';
+      if (newStockSnapshot) {
+        const date = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+        }).format(new Date(newStockSnapshot.updatedAt));
+        status.textContent = (formData ? 'Upload complete. List replaced. ' : '') +
+          `${newStockSnapshot.filename} · ${newStockSnapshot.items.length} batch rows · ${date} IST`;
+      } else status.textContent = 'No list uploaded yet.';
+      if (formData) newStockForm.reset();
+    } catch (error) {
+      if (epoch === authEpoch) {
+        status.dataset.state = 'error';
+        status.textContent = error.message || 'The request failed. Try again.';
+      }
+    } finally {
+      newStockBusy = false;
+      button.disabled = false;
+      $('new-stock-confirm').disabled = false;
+      $('new-stock-file').disabled = false;
+      if (formData) clearNewStockPreview();
+      renderNewStock();
+    }
+  }
+
+  newStockForm.onsubmit = event => {
+    event.preventDefault();
+    previewNewStock();
+  };
+  $('new-stock-file').onchange = previewNewStock;
+  $('new-stock-confirm').onclick = () => {
+    if (newStockPreview) loadNewStock(newStockPreview);
+  };
+  $('new-stock-prev').onclick = () => { newStockPage--; renderNewStock(); };
+  $('new-stock-next').onclick = () => { newStockPage++; renderNewStock(); };
+  newStockResults.onclick = event => {
+    const header = event.target.closest('[data-priority-sort]');
+    if (!header) return;
+    const key = header.dataset.prioritySort;
+    newStockDirection = newStockSort === key ? -newStockDirection : 1;
+    newStockSort = key;
+    newStockPage = 1;
+    renderNewStock();
+    newStockResults.querySelector('[data-priority-sort="' + key + '"]').focus();
+  };
+  newStockSearch.oninput = newStockSize.onchange = () => {
+    newStockPage = 1;
+    renderNewStock();
+  };
+  newStockJump.onsubmit = event => {
+    event.preventDefault();
+    if (!newStockJumpInput.reportValidity()) return;
+    newStockPage = newStockJumpInput.valueAsNumber;
+    renderNewStock();
+  };
 
   let managedSort = 'code',
     managedDirection = 'asc';
@@ -1321,7 +1679,7 @@
         Math.max(1, Math.ceil(managedStock.total / Number($('manage-stock-size').value))) +
         ' · ' +
         managedStock.total +
-        ' batch records';
+        ' grouped records';
       $('manage-stock-message').textContent = '';
     } catch (e) {
       $('manage-stock-message').textContent = e.message;
@@ -1339,15 +1697,15 @@
     if (managedBusy || !managedStock || !ids.length) return;
     const rows = managedStock.items.filter((r) => ids.includes(String(r.id)));
     const summary = rows
-      .map((r) => 'DC ' + r.code + ' · ' + r.name + ' · Batch ' + r.batch + ' · QTY ' + r.available)
+      .map((r) => 'DC ' + r.code + ' · ' + r.name + ' · Expiry ' + r.expiry + ' · Batches ' + r.batch + ' · QTY ' + r.available + ' · ' + r.sourceCount + ' source records')
       .join('\n');
     if (
       !confirm(
         'Remove ' +
           rows.length +
-          ' batch records from live stock?\n\n' +
+          ' grouped records from live stock?\n\n' +
           summary +
-          '\n\nThese batches will no longer be available for orders.'
+          '\n\nAll listed batches and source records in these groups will be removed from live stock.'
       )
     )
       return;
@@ -1440,16 +1798,20 @@
     profilesBusy = false;
   async function loadAdminDemands() {
     if (!token || demandsBusy) return;
+    const epoch = authEpoch;
     demandsBusy = true;
     $('admin-demand-size').disabled = true;
     $('admin-demand-search').querySelector('button').disabled = true;
     $('admin-demand-previous').disabled = true;
     $('admin-demand-next').disabled = true;
     $('admin-demand-jump').querySelector('button').disabled = true;
-    $('admin-demand-message').textContent = 'Loading demand requests…';
+    $('admin-demand-message').textContent = '';
+    $('admin-demand-loader').hidden = false;
+    $('admin-demands').setAttribute('aria-busy', 'true');
     try {
-      const form = $('admin-demand-search'),
-        data = await request(
+      const form = $('admin-demand-search');
+      const [data, stockMatches] = await Promise.all([
+        request(
           '/api/admin/demands?' +
             new URLSearchParams({
               q: form.elements.q.value,
@@ -1457,7 +1819,19 @@
               page: adminDemandPage,
               size: $('admin-demand-size').value,
             })
-        );
+        ),
+        request('/api/admin/demands/stock-matches').catch(() => null),
+      ]);
+      if (epoch !== authEpoch) return;
+      const panel = $('admin-demand-stock-matches');
+      panel.innerHTML = Array.isArray(stockMatches?.matches)
+        ? stockMatches.matches.length
+          ? '<details><summary class="status">Back in stock · ' + stockMatches.matches.length +
+            ' medicines with pending demand</summary>' +
+            featureTable(['DC', 'Medicine', 'Available', 'Kendras requesting'], stockMatches.matches.map(row =>
+              [row.code, row.name, row.quantity, row.kendras])) + '</details>'
+          : '<p>No pending demands match available stock.</p>'
+        : '<p>Stock matches could not be loaded. Search again to retry.</p>';
       $('admin-demands').innerHTML = data.demands.length
         ? data.demands
             .map(
@@ -1517,9 +1891,11 @@
       $('admin-demand-jump-input').max = adminDemandPages;
       $('admin-demand-message').textContent = '';
     } catch (error) {
-      $('admin-demand-message').textContent = error.message;
+      if (epoch === authEpoch) $('admin-demand-message').textContent = error.message;
     } finally {
       demandsBusy = false;
+      $('admin-demand-loader').hidden = true;
+      $('admin-demands').setAttribute('aria-busy', 'false');
       $('admin-demand-size').disabled = false;
       $('admin-demand-search').querySelector('button').disabled = false;
       $('admin-demand-previous').disabled = adminDemandPage <= 1;
@@ -1584,6 +1960,7 @@
         heading.textContent = 'Actions';
         profileTable.querySelector('thead tr').append(heading);
         profileTable.querySelectorAll('tbody tr').forEach((tr, index) => {
+          tr.cells[2].innerHTML = mobileContact(data.profiles[index].mobile);
           const cell = document.createElement('td'),
             button = document.createElement('button');
           button.type = 'button';
@@ -1937,6 +2314,66 @@
       });
     return excelLibrary;
   }
+  $('stats').addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-status-export]');
+    if (!button || !token || statusExporting) return;
+    const status = button.dataset.statusExport;
+    const label = status || 'All';
+    const epoch = authEpoch;
+    const message = $('order-status-export-message');
+    const filters = new URLSearchParams({
+      export: '1',
+      status: status === 'Overdue' ? '' : status,
+      overdue: status === 'Overdue' ? '1' : '0',
+      excludeCancelled: '1',
+      excludeDelivered: '1',
+      assignment: employeeMode ? '' : $('assignment-filter').value,
+      q: $('search').value.trim(),
+    });
+    statusExporting = true;
+    $('stats').querySelectorAll('[data-status-export]').forEach(control => { control.disabled = true; });
+    message.textContent = `Preparing ${label} orders for Excel…`;
+    try {
+      const { orders } = await request('/api/admin/orders?' + filters);
+      if (epoch !== authEpoch) return;
+      await loadOrderExcel();
+      const book = new window.ExcelJS.Workbook();
+      const sheet = book.addWorksheet('Orders', { views: [{ state: 'frozen', ySplit: 1 }] });
+      sheet.columns = [
+        { header: 'Sr. No.', width: 12 }, { header: 'Store Code', width: 18 },
+        { header: 'Mobile', width: 18 }, { header: 'Order Reference', width: 40 },
+        { header: 'Order Date (IST)', width: 27 }, { header: 'Status', width: 21 },
+        { header: 'Assigned To', width: 22 }, { header: 'Priority', width: 14 },
+        { header: 'Courier', width: 22 }, { header: 'Docket', width: 22 },
+        { header: 'Item Count', width: 15 },
+      ];
+      const indiaTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'medium' });
+      orders.forEach(order => sheet.addRow([
+        order.serialNumber, displayStoreCode(order.storeCode), String(order.mobile ?? ''), order.id,
+        indiaTime.format(new Date(order.created_at)), order.status, order.employee_name || 'Unassigned',
+        order.priority, order.courier, String(order.docket ?? ''), order.itemCount,
+      ]));
+      sheet.getRow(1).font = { bold: true };
+      sheet.autoFilter = { from: 'A1', to: { row: 1, column: sheet.columns.length } };
+      const bytes = await book.xlsx.writeBuffer();
+      if (epoch !== authEpoch) return;
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const link = document.createElement('a');
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      link.href = url;
+      link.download = `Radhika-Orders-${label.replaceAll(' ', '-')}-${date}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      message.textContent = `${label} · ${orders.length} orders exported.`;
+    } catch (error) {
+      if (epoch === authEpoch) message.textContent = error.message || 'Excel could not be downloaded. Please try again.';
+    } finally {
+      statusExporting = false;
+      $('stats').querySelectorAll('[data-status-export]').forEach(control => { control.disabled = false; });
+    }
+  });
   function trackingDate(value) {
     const text = String(value || '').trim(), m = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     const time = m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : Date.parse(text);

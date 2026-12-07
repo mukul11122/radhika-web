@@ -4,7 +4,7 @@ window.EmployeeAdmin = (() => {
     initialized = false,
     reportsSequence = 0,
     accountRows = [], accountPage = 1, accountSequence = 0,
-    reportRows = [], reportPage = 1;
+    reportRows = [], reportPage = 1, orderBasedReports = true;
   const esc = (s) =>
     String(s ?? '').replace(
       /[&<>"']/g,
@@ -51,14 +51,15 @@ window.EmployeeAdmin = (() => {
   }
   async function reports() {
     const box = $('employee-admin-reports'),
-      date = $('employee-report-filter').elements.date.value,
+      { date, period } = $('employee-report-filter').elements,
       seq = ++reportsSequence;
-    EmployeeProgress.load(call, date);
+    EmployeeProgress.load(call, date.value, period.value);
     box.textContent = 'Loading reports…';
     try {
-      const d = await call('/api/admin/employee-reports?date=' + encodeURIComponent(date));
+      const d = await call('/api/admin/employee-reports?' + new URLSearchParams({ date: date.value, source: 'orders' }));
       if (seq !== reportsSequence) return;
       reportRows = d.reports;
+      orderBasedReports = d.source === 'orders';
       renderReports();
     } catch (e) {
       if (seq === reportsSequence) box.textContent = e.message;
@@ -66,6 +67,9 @@ window.EmployeeAdmin = (() => {
   }
   function renderReports() {
     const box = $('employee-admin-reports');
+    const stages = orderBasedReports
+      ? [['accepted', 'Accepted'], ['challan', 'Challans'], ['packing', 'Sent for packing'], ['packed', 'Packed']]
+      : [['challan', 'Challans'], ['packing', 'Sent for packing'], ['invoice', 'Final invoices']];
     const limit = Number($('employee-report-limit').value);
     const pages = Math.max(1, Math.ceil(reportRows.length / limit));
     reportPage = Math.min(Math.max(1, reportPage), pages);
@@ -83,39 +87,31 @@ window.EmployeeAdmin = (() => {
               (r) =>
                 '<div class="employee-report"><h3>' +
                 esc(r.name) +
-                ' <small>(' +
-                esc(r.username) +
-                ')</small></h3><p class="employee-table-hint">Swipe to see all columns →</p><div class="employee-table"><table><thead><tr><th>Store Code</th><th>Challans</th><th>Sent for packing</th><th>Final invoices</th></tr></thead><tbody>' +
+                (r.username ? ' <small>(' + esc(r.username) + ')</small>' : '') +
+                '</h3><p class="employee-table-hint">Swipe to see all columns →</p><div class="employee-table"><table><thead><tr><th>Store Code</th>' +
+                stages.map(([, label]) => '<th>' + label + '</th>').join('') + '</tr></thead><tbody>' +
                 r.entries
                   .map(
                     (x) =>
                       '<tr><td>' +
                       esc(x.storeCode) +
-                      '</td><td>' +
-                      esc(x.challan) +
-                      '</td><td>' +
-                      esc(x.packing) +
-                      '</td><td>' +
-                      esc(x.invoice) +
-                      '</td></tr>'
+                      '</td>' + stages.map(([key]) => '<td>' + esc(x[key]) + '</td>').join('') + '</tr>'
                   )
                   .join('') +
                 '</tbody><tfoot><tr><th>Total</th>' +
-                ['challan', 'packing', 'invoice']
-                  .map(
-                    (k) => '<th>' + r.entries.reduce((s, x) => s + Number(x[k] || 0), 0) + '</th>'
-                  )
+                stages.map(([key]) => '<th>' + r.entries.reduce((sum, entry) => sum + Number(entry[key] || 0), 0) + '</th>')
                   .join('') +
                 '</tr></tfoot></table></div></div>'
             )
             .join('')
-        : '<div class="employee-empty employee-reports-empty"><span aria-hidden="true">▤</span><div><strong>No reports for this date</strong><p>Submitted employee reports will appear here.</p></div></div>';
+        : '<div class="employee-empty employee-reports-empty"><span aria-hidden="true">▤</span><div><strong>No order activity for this date</strong><p>Accepted, Challan Ready, Under Packing and Packed updates will appear here.</p></div></div>';
   }
   function init() {
     if (initialized) return;
     initialized = true;
     $('employee-report-filter').elements.date.value = today();
     $('employee-report-filter').elements.date.max = today();
+    $('employee-report-filter').elements.period.onchange = () => $('employee-report-filter').requestSubmit();
     $('employee-report-filter').onsubmit = (e) => {
       e.preventDefault();
       reportPage = 1;

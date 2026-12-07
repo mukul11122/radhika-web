@@ -397,6 +397,25 @@ body {
   font-size: 11px !important;
   padding: 10px 14px !important;
 }
+#stock-app-install[hidden], #stock-app-confirm[hidden] { display: none; }
+#stock-app-popup {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid #d8e3f2;
+  border-radius: 16px;
+  color: #243550;
+  box-shadow: 0 12px 40px #12234330;
+}
+#stock-app-popup::backdrop { background: #12234370; }
+#stock-app-popup h2 { margin: 0 0 8px; font-size: 1.25rem; }
+#stock-app-popup p { margin: 0 0 16px; }
+.stock-app-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.stock-app-actions button { padding: 8px 16px; min-height: 40px; cursor: pointer; }
+#stock-app-confirm { background: #1e4fd6; border-color: #1e4fd6; color: white; }
+.stock-app-share { margin-top: 14px; font-size: 0.875rem; overflow-wrap: anywhere; }
+.stock-app-share a { color: #1e4fd6; text-decoration: underline; }
 .stock-table-wrap:focus {
   outline: none;
 }
@@ -1270,14 +1289,37 @@ body {
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('../assets/fonts/manrope-400.ttf') format('truetype');
+  src: url('../assets/fonts/manrope-400.woff2') format('woff2'), url('../assets/fonts/manrope-400.ttf') format('truetype');
+}
+
+.stock-list-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 clamp(14px, 2vw, 30px) 12px;
+}
+.stock-list-switch button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #cfdaef;
+  border-radius: 8px;
+  background: #fff;
+  color: #173c8e;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stock-list-switch button[aria-pressed='true'] {
+  background: #214fbd;
+  border-color: #214fbd;
+  color: #fff;
 }
 @font-face {
   font-family: Manrope;
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('../assets/fonts/manrope-600.ttf') format('truetype');
+  src: url('../assets/fonts/manrope-600.woff2') format('woff2'), url('../assets/fonts/manrope-600.ttf') format('truetype');
 }
 body,
 .stock-table,

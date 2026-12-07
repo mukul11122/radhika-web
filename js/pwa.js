@@ -8,7 +8,77 @@
     );
   let installEvent = null;
   const standalone = () =>
-    window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const stockButton = document.getElementById('stock-app-install');
+  if (stockButton) {
+    const dialog = document.getElementById('stock-app-popup');
+    const instructions = document.getElementById('stock-app-instructions');
+    const confirm = document.getElementById('stock-app-confirm');
+    const shareLink = document.getElementById('stock-app-link');
+    const copyStatus = document.getElementById('stock-app-copy-status');
+    const sessionKey = 'radhika-stock-install-shown';
+    let offered = false;
+    try { offered = sessionStorage.getItem(sessionKey) === '1'; } catch {}
+
+    function showInstallOffer() {
+      confirm.hidden = !installEvent;
+      instructions.textContent = installEvent
+        ? 'Open the Stock Directory quickly from your home screen or desktop.'
+        : ios
+          ? 'In Safari, tap Share, choose Add to Home Screen, then tap Add.'
+          : 'Look for Install App or Add to Home Screen in your browser menu. If the app is already installed, use Open in app in the address bar or launch it from your device.';
+      if (dialog.open) return;
+      copyStatus.textContent = '';
+      offered = true;
+      try { sessionStorage.setItem(sessionKey, '1'); } catch {}
+      dialog.showModal();
+    }
+
+    function offerOnce() {
+      if (!offered && !standalone() && !document.querySelector('dialog[open], input:focus, textarea:focus, select:focus')) {
+        showInstallOffer();
+      }
+    }
+
+    stockButton.hidden = standalone();
+    stockButton.onclick = showInstallOffer;
+    document.getElementById('stock-app-copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(shareLink.href);
+        copyStatus.textContent = 'Install link copied.';
+      } catch {
+        copyStatus.textContent = 'Use your browser’s copy link option on the link above.';
+      }
+    };
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      installEvent = event;
+      if (dialog.open) showInstallOffer();
+      else offerOnce();
+    });
+    window.addEventListener('appinstalled', () => {
+      installEvent = null;
+      stockButton.hidden = true;
+      if (dialog.open) dialog.close();
+    });
+    confirm.onclick = async () => {
+      const event = installEvent;
+      if (!event) return;
+      installEvent = null;
+      dialog.close();
+      try {
+        await event.prompt();
+      } catch {
+        showInstallOffer();
+      }
+    };
+    if (ios) window.addEventListener('load', offerOnce, { once: true });
+    if (!standalone() && new URLSearchParams(location.search).get('install') === '1') showInstallOffer();
+    return;
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'pwa-install';
@@ -28,9 +98,6 @@
     button.hidden = true;
     installEvent = null;
   });
-  const ios =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && !standalone()) button.hidden = false;
   button.onclick = async () => {
     if (installEvent) {

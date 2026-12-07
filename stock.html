@@ -31,7 +31,8 @@
         <a href="index.html">Home</a><a href="medicines.html">Medicines</a
         ><a class="selected" href="stock.html" aria-current="page">Stock Directory</a
         ><a href="admin-orders.html" class="admin-panel-nav">Admin Panel</a
-        ><a href="employee.html">Employee Login</a><a href="track.html">Track Docket</a><a href="contact.html">Contact</a>
+        ><a href="employee.html">Employee Login</a><a href="kendra.html">Kendra Profile</a
+        ><a href="track.html">Track Docket</a><a href="contact.html">Contact</a>
       </nav>
     </header>
     <main class="stock-main">
@@ -73,11 +74,12 @@
           <div>
             <p class="stock-eyebrow">MEDICINE INVENTORY</p>
             <h2 id="inventory-title">
-              Available stock <span id="record-count" class="count"></span>
+              <span id="inventory-label">Available stock</span> <span id="record-count" class="count"></span>
             </h2>
           </div>
           <div class="card-actions">
             <a href="kendra.html" class="stock-upload-cta">Kendra Profile</a
+            ><a href="kendra.html#demand" class="stock-upload-cta">Unavailable Medicine Demand</a
             ><a href="my-orders.html" class="stock-upload-cta">My Orders / History</a>
             <button
               id="order-import"
@@ -98,7 +100,12 @@
             ><button class="primary" id="cart-open" aria-haspopup="dialog">
               My Order List <span id="cart-count">0</span>
             </button>
+            <button id="stock-app-install" type="button" aria-haspopup="dialog" hidden>Install App</button>
           </div>
+        </div>
+        <div class="stock-list-switch" role="group" aria-label="Stock list">
+          <button id="all-stock-tab" type="button" aria-pressed="true">All Stock</button>
+          <button id="top-400-tab" type="button" aria-pressed="false">Top 400 List</button>
         </div>
         <div class="stock-search-total-row">
           <div class="stock-filters">
@@ -242,6 +249,19 @@
     <script src="js/stock-order-import.js"></script>
     <script src="js/kendra-profile.js"></script>
     <script src="js/stock.js"></script>
+    <dialog id="stock-app-popup" class="pwa-help" aria-labelledby="stock-app-title">
+      <h2 id="stock-app-title">Install Radhika Agencies</h2>
+      <p id="stock-app-instructions">Open the Stock Directory quickly from your home screen or desktop.</p>
+      <div class="stock-app-actions">
+        <button id="stock-app-confirm" type="button" hidden>Install App</button>
+        <button id="stock-app-copy" type="button">Copy Install Link</button>
+        <form method="dialog"><button type="submit" autofocus>Close</button></form>
+      </div>
+      <div class="stock-app-share">
+        <a id="stock-app-link" href="https://www.radhikaagencies.com/stock.html?install=1">radhikaagencies.com/stock.html?install=1</a>
+        <div id="stock-app-copy-status" role="status"></div>
+      </div>
+    </dialog>
     <script src="/js/pwa.js" defer></script>
   </body>
 </html>

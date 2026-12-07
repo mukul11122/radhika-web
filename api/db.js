@@ -40,17 +40,16 @@ function normalizePhone(input) {
 }
 
 async function getPool() {
-  if (!mysqlReady)
-    mysqlReady = initializePool().catch(async (error) => {
-      const failed = mysqlPool;
-      mysqlPool = null;
+  if (!mysqlReady) {
+    mysqlReady = initializePool(getQueryPool()).catch((error) => {
       mysqlReady = null;
-      if (failed) await failed.end().catch(() => {});
       throw error;
     });
+  }
   return mysqlReady;
 }
-async function initializePool() {
+function getQueryPool() {
+  if (mysqlPool) return mysqlPool;
   const mysql = require('mysql2/promise');
   mysqlPool = mysql.createPool({
     host: process.env.DB_HOST,
@@ -62,28 +61,31 @@ async function initializePool() {
     connectionLimit: 5,
     ssl: { rejectUnauthorized: false },
   });
-  await mysqlPool.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (
+  return mysqlPool;
+}
+async function initializePool(pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (
     id INT PRIMARY KEY AUTO_INCREMENT,
     date TEXT, type TEXT, name TEXT, email TEXT, phone TEXT,
     organization TEXT, city TEXT, state TEXT, kendraCode TEXT,
     orderType TEXT, subject TEXT, details TEXT
   )`);
-  await mysqlPool.query(`CREATE TABLE IF NOT EXISTS ${DOCKET_TABLE} (
+  await pool.query(`CREATE TABLE IF NOT EXISTS ${DOCKET_TABLE} (
     id INT PRIMARY KEY AUTO_INCREMENT,
     mobile TEXT, docket_no TEXT, courier TEXT, tracking TEXT,
     status TEXT, dispatch_date TEXT, organization TEXT, items TEXT, boxes TEXT, store_owner TEXT
   )`);
   for (const col of ['boxes', 'store_owner']) {
     try {
-      await mysqlPool.query(`ALTER TABLE ${DOCKET_TABLE} ADD COLUMN ${col} TEXT`);
+      await pool.query(`ALTER TABLE ${DOCKET_TABLE} ADD COLUMN ${col} TEXT`);
     } catch (e) {
       if (!/duplicate column/i.test(e.message)) throw e;
     }
   }
-  await require('../lib/performance-store').setup(mysqlPool);
-  await require('../lib/operations').setup(mysqlPool);
-  await require('../lib/kendra').setup(mysqlPool);
-  return mysqlPool;
+  await require('../lib/performance-store').setup(pool);
+  await require('../lib/operations').setup(pool);
+  await require('../lib/kendra').setup(pool);
+  return pool;
 }
 
 async function ping() {
@@ -233,6 +235,10 @@ async function getStock() {
   const [rows] = await pool.query('SELECT payload FROM stock_snapshot WHERE id=1');
   return rows.length ? JSON.parse(rows[0].payload) : { items: [], updatedAt: null, version: null };
 }
+async function lockStockSnapshot(connection) {
+  const [rows] = await connection.query('SELECT payload FROM stock_snapshot WHERE id=1 FOR UPDATE');
+  return rows.length ? JSON.parse(rows[0].payload) : null;
+}
 async function replaceStock(items) {
   const pool = await stockTable();
   const snapshot = {
@@ -243,11 +249,12 @@ async function replaceStock(items) {
   const c = await pool.getConnection();
   try {
     await c.beginTransaction();
+    const previous = await lockStockSnapshot(c);
     await c.query(
       'INSERT INTO stock_snapshot (id,payload) VALUES (1,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload)',
       [JSON.stringify(snapshot)]
     );
-    await syncStockRows(c, snapshot);
+    await syncStockRows(c, snapshot, previous);
     await c.commit();
   } catch (e) {
     await c.rollback();
@@ -258,7 +265,8 @@ async function replaceStock(items) {
   return snapshot;
 }
 async function syncStockRows(connection, snapshot, previous) {
-  return require('../lib/performance-store').sync(connection, snapshot, previous);
+  await require('../lib/performance-store').sync(connection, snapshot, previous);
+  await require('../lib/stock-shortages').record(connection, snapshot, Date.now(), previous);
 }
 async function getStockAlerts(query) {
   const pool = await stockTable();
@@ -284,6 +292,7 @@ module.exports = {
   getLowStockCount,
   dashboardCached,
   getPool,
+  getQueryPool,
   ping,
   insertSubmission,
   getSubmissions,
@@ -292,5 +301,6 @@ module.exports = {
   getDocketsByPhone,
   getDocketsByStore,
   getStock,
+  lockStockSnapshot,
   replaceStock,
 };

@@ -631,7 +631,7 @@ function shortExpiryMessages(rows, months = 3, maxItems = 20) {
       ].join('\n'));
     }
     if (end === listed.length) {
-      if (rows.length > end) blocks.push(`Showing the earliest ${end} of ${rows.length} batches.`);
+      if (rows.length > end) blocks.push(`Full list: ${rows.length} batches in the Excel attachment.`);
       blocks.push('Please confirm stock and expiry at the store.');
     }
     messages.push(blocks.join('\n\n'));
@@ -703,13 +703,16 @@ async function findCurrentStockRows() {
 }
 
 async function createStockListWorkbook() {
-  const rows = await findCurrentStockRows();
+  return createInventoryWorkbook(await findCurrentStockRows(), 'Stock List');
+}
+
+async function createInventoryWorkbook(rows, title) {
   const createdAt = new Date();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = config.business?.name || 'POS WhatsApp Bot';
   workbook.created = createdAt;
 
-  const sheet = workbook.addWorksheet('Stock List', {
+  const sheet = workbook.addWorksheet(title, {
     views: [{ state: 'frozen', ySplit: 1 }]
   });
 
@@ -754,7 +757,7 @@ async function createStockListWorkbook() {
   const date = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric'
   }).format(createdAt).replace(/\//g, '-');
-  const filename = `Radhika_Agency_Stock_List_${date}.xlsx`;
+  const filename = `Radhika_Agency_${title.replace(/ /g, '_')}_${date}.xlsx`;
   const filePath = path.join(exportDirectory, `${crypto.randomUUID()}.xlsx`);
 
   await workbook.xlsx.writeFile(filePath);
@@ -941,7 +944,16 @@ async function handleIncomingMessages(change) {
         await sendShortExpiryMonthMenu(message.from, 7);
       } else if (selectedExpiryMonths !== null) {
         const rows = await findExpiringStock(0, selectedExpiryMonths);
-        for (const page of shortExpiryMessages(rows, selectedExpiryMonths)) {
+        if (rows.length > 4) {
+          const report = await createInventoryWorkbook(rows, `Short Expiry ${selectedExpiryMonths}M`);
+          try {
+            await sendDocument(message.from, report.filePath, report.filename,
+              `Short Expiry within ${selectedExpiryMonths} month(s): all ${rows.length} matching batches.`);
+          } finally {
+            await fs.promises.unlink(report.filePath).catch(error => console.warn('Temporary file cleanup failed:', error.message));
+          }
+        }
+        for (const page of shortExpiryMessages(rows, selectedExpiryMonths, 4)) {
           await sendStockText(message.from, page);
         }
       } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)) {

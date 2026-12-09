@@ -602,7 +602,7 @@ function isShortExpiryCommand(value) {
   return shortExpiryMonths(value) !== null;
 }
 
-function shortExpiryReply(rows, months = 3, maxItems = 20) {
+function shortExpiryMessages(rows, months = 3, maxItems = 20) {
   const asOfDate = new Date().toLocaleDateString('en-IN', {
     timeZone: alertConfig().timeZone || 'Asia/Kolkata',
     day: '2-digit',
@@ -611,26 +611,32 @@ function shortExpiryReply(rows, months = 3, maxItems = 20) {
   });
 
   if (!rows.length) {
-    return `*Short Expiry (within ${months} month${months === 1 ? '' : 's'})*\nAs of ${asOfDate}\n\nNo in-stock batches expire within this period.`;
+    return [`*Short Expiry (within ${months} month${months === 1 ? '' : 's'})*\nAs of ${asOfDate}\n\nNo in-stock batches expire within this period.`];
   }
 
   const listed = rows.slice(0, Math.max(1, maxItems));
-  const lines = [
-    `*Short Expiry (within ${months} month${months === 1 ? '' : 's'})*`,
-    `As of ${asOfDate} | Positive-stock batches: ${rows.length}`,
-    ''
-  ];
-
-  for (const row of listed) {
-    lines.push(
-      `*${row.name || 'Medicine not recorded'}* (${row.code || '-'})\n` +
-      `Batch: ${row.batchNo || '-'} | Exp: ${formatExpiry(row.expiryDate)} ` +
-      `(${row.daysToExpiry} day${Number(row.daysToExpiry) === 1 ? '' : 's'}) | Qty: ${formatQuantity(row.availableQty)}`
-    );
+  const messages = [];
+  for (let start = 0; start < listed.length; start += 4) {
+    const end = Math.min(start + 4, listed.length);
+    const blocks = [
+      `*Short Expiry (within ${months} month${months === 1 ? '' : 's'})*\n` +
+      `${asOfDate} | Batches ${start + 1}-${end} of ${rows.length}`
+    ];
+    for (let i = start; i < end; i++) {
+      const row = listed[i];
+      blocks.push([
+        `*${i + 1}. ${row.name || 'Medicine not recorded'}*`,
+        `Drug code: ${row.code || '-'} | Batch No. ${row.batchNo || '-'}`,
+        `Quantity: ${formatQuantity(row.availableQty)} | Expiry: ${formatExpiry(row.expiryDate)} (${row.daysToExpiry} days)`
+      ].join('\n'));
+    }
+    if (end === listed.length) {
+      if (rows.length > end) blocks.push(`Showing the earliest ${end} of ${rows.length} batches.`);
+      blocks.push('Please confirm stock and expiry at the store.');
+    }
+    messages.push(blocks.join('\n\n'));
   }
-  if (rows.length > listed.length) lines.push(`+ ${rows.length - listed.length} more batch(es).`);
-  lines.push('', 'Please confirm stock and expiry at the store.');
-  return lines.join('\n');
+  return messages;
 }
 
 const SESSION_TIMEOUT_MS = 1 * 60 * 1000;
@@ -935,7 +941,9 @@ async function handleIncomingMessages(change) {
         await sendShortExpiryMonthMenu(message.from, 7);
       } else if (selectedExpiryMonths !== null) {
         const rows = await findExpiringStock(0, selectedExpiryMonths);
-        await sendStockText(message.from, shortExpiryReply(rows, selectedExpiryMonths));
+        for (const page of shortExpiryMessages(rows, selectedExpiryMonths)) {
+          await sendStockText(message.from, page);
+        }
       } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)) {
         const stockFile = await createStockListWorkbook();
         try {
@@ -1074,6 +1082,7 @@ module.exports = {
   stockReply,
   buildExpirySummary,
   isShortExpiryCommand,
-  shortExpiryReply,
+  shortExpiryMessages,
+  shortExpiryReply: (...args) => shortExpiryMessages(...args).join('\n\n'),
   watchedLowStockMedicines
 };

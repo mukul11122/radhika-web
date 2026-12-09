@@ -625,7 +625,7 @@ function shortExpiryMessages(rows, months = 3, maxItems = 20) {
     for (let i = start; i < end; i++) {
       const row = listed[i];
       blocks.push([
-        `*${i + 1}. ${row.name || 'Medicine not recorded'}* (Drug Code: ${row.code || '-'})`,
+        `*Drug Code: ${row.code || '-'}* — *${row.name || 'Medicine not recorded'}*`,
         `Batch No. ${row.batchNo || '-'}`,
         `Quantity: ${formatQuantity(row.availableQty)} | Expiry: ${formatExpiry(row.expiryDate)} (${row.daysToExpiry} days)`
       ].join('\n'));

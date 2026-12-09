@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/webhook", "destination": "/api/radhika-whatsapp.js" },
     {
       "source": "/api/:path*",
       "destination": "/api/index.js"

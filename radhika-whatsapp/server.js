@@ -681,7 +681,7 @@ function openOrTouchSession(from, text, isInteractive) {
   const isActive = lastActivity !== undefined
     && now - lastActivity.time < SESSION_TIMEOUT_MS;
 
-  if (!isActive && !isInteractive && !isSessionActivationCommand(text)) {
+  if (!isActive && !isInteractive && !isSessionActivationCommand(text) && !isShortExpiryCommand(text)) {
     activeUserSessions.delete(sessionKey);
     clearSessionGoodbyeTimer(from);
     return false;
@@ -935,7 +935,7 @@ async function handleIncomingMessages(change) {
         await sendShortExpiryMonthMenu(message.from, 7);
       } else if (selectedExpiryMonths !== null) {
         const rows = await findExpiringStock(0, selectedExpiryMonths);
-        await sendText(message.from, shortExpiryReply(rows, selectedExpiryMonths));
+        await sendStockText(message.from, shortExpiryReply(rows, selectedExpiryMonths));
       } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)) {
         const stockFile = await createStockListWorkbook();
         try {

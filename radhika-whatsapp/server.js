@@ -5,6 +5,9 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { websiteInventory } = require('./website-stock');
+const top400Catalog = require('../assets/top-400.json');
+const { getStoreDispatches } = require('../api/db');
+const { dateKey: dispatchDateKey } = require('../lib/admin-dockets');
 const ExcelJS = require('exceljs');
 
 const CONFIG_PATH = process.env.BOT_CONFIG || path.join(__dirname, '..', 'config.json');
@@ -21,7 +24,7 @@ for (const [key, variable] of Object.entries({
 }
 const { AsyncLocalStorage } = require('node:async_hooks');
 const inboundPhone = new AsyncLocalStorage();
-const botPhoneNumbers = new Set(config.business.botPhoneNumbers || ["919997778628","919411382194","917906333973","917579450335","917037244958","919410513629","15559203410"]);
+const botPhoneNumbers = new Set(config.business.botPhoneNumbers || ["919997778628","919411382194","917906333973","917579450335","917037244958","919410513629","15558698438"]);
 
 function senderPhoneId() {
   return inboundPhone.getStore() || config.whatsapp.phoneNumberId;
@@ -100,7 +103,7 @@ function medicineGroups(rows) {
 }
 
 function stockReply(term, rows) {
-  if (!rows.length) return 'No medicine found for "' + term + '". Try another name or drug code.';
+  if (!rows.length) return 'Not Available yet.';
   const sections = [];
   const groups = medicineGroups(rows);
   for (const group of groups.slice(0, 5)) {
@@ -197,8 +200,10 @@ async function sendInteractiveMenu(to, batchList) {
             title: 'Services',
             rows: [
               { id: 'menu_stock_list', title: 'Stock List', description: 'Download the latest stock spreadsheet' },
+              { id: 'menu_top_400', title: 'Top 400 Product List', description: 'Download the Top 400 products in Excel' },
               { id: 'menu_short_expiry', title: 'Short Expiry', description: 'Choose expiry period from 1 to 12 months' },
               { id: 'menu_search_medicine', title: 'Search Medicine', description: 'Search by medicine name or drug code' },
+              { id: 'menu_track_dispatch', title: 'Track Dispatch', description: 'Find the latest dispatch by store code' },
               { id: 'menu_help', title: 'Help', description: 'Learn how to use this bot' }
             ]
           }]
@@ -564,8 +569,12 @@ function isStockListCommand(value) {
   );
 }
 
+function isTop400Command(value) {
+  return /^top[\s-]*400(?:[\s-]+(?:products?(?:[\s-]+list)?|list))?$/i.test(cleanSearchTerm(value));
+}
+
 function isMenuCommand(value) {
-  return ['hi', 'hey', 'hello', 'namaste', 'menu', 'help', 'start'].includes(
+  return ['hi', 'hey', 'hello', 'hlo', 'namaste', 'menu', 'help', 'start'].includes(
     cleanSearchTerm(value).toLowerCase()
   );
 }
@@ -644,11 +653,11 @@ const activeUserSessions = new Map();
 const sessionGoodbyeTimers = new Map();
 
 function sessionGoodbye() {
-  return 'Thank you for visiting. Send Hi, Hey or Hello to start a new chat.';
+  return 'Thank you for visiting. Send Hi, Hey, Hello or Hlo to start a new chat.';
 }
 
 function isSessionActivationCommand(value) {
-  return ['hi', 'hey', 'hello'].includes(
+  return ['hi', 'hey', 'hello', 'hlo'].includes(
     cleanSearchTerm(value).toLowerCase()
   );
 }
@@ -687,7 +696,8 @@ function openOrTouchSession(from, text, isInteractive) {
   const isActive = lastActivity !== undefined
     && now - lastActivity.time < SESSION_TIMEOUT_MS;
 
-  if (!isActive && !isInteractive && !isSessionActivationCommand(text) && !isShortExpiryCommand(text)) {
+  if (!isActive && !isInteractive && !isSessionActivationCommand(text)
+      && !isShortExpiryCommand(text) && !isTop400Command(text)) {
     activeUserSessions.delete(sessionKey);
     clearSessionGoodbyeTimer(from);
     return false;
@@ -704,6 +714,22 @@ async function findCurrentStockRows() {
 
 async function createStockListWorkbook() {
   return createInventoryWorkbook(await findCurrentStockRows(), 'Stock List');
+}
+
+async function createTop400Workbook() {
+  const batchesByCode = new Map();
+  for (const row of await findCurrentStockRows()) {
+    if (!batchesByCode.has(row.code)) batchesByCode.set(row.code, []);
+    batchesByCode.get(row.code).push(row);
+  }
+  const catalog = [...top400Catalog].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
+  const expiryTime = row => row.expiryDate?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const rows = catalog.flatMap(({ code, name }) => {
+    const batches = batchesByCode.get(code);
+    if (!batches) return [{ code, name, availableQty: 0 }];
+    return batches.sort((a, b) => expiryTime(a) - expiryTime(b));
+  });
+  return createInventoryWorkbook(rows, 'Top 400 Product List');
 }
 
 async function createInventoryWorkbook(rows, title) {
@@ -821,7 +847,7 @@ async function sendMultiStock(to, terms) {
     let rows = await findAvailability(code ? code[1] : term, true);
     if (!code && !rows.length) rows = await findAvailability(term);
     const groups = medicineGroups(rows);
-    if (!groups.length) lines.push(term + ' | No matching medicine found.');
+    if (!groups.length) lines.push(term + ' | Not Available yet.');
     for (const g of groups.slice(0, 2)) {
       if (choices.has(String(g.code))) continue;
       lines.push('*DC ' + g.code + '  |  Available: ' + formatQuantity(g.total) + '*\n' + g.name);
@@ -838,6 +864,46 @@ async function sendMultiStock(to, terms) {
   }
   return sendInteractiveMenu(to, {type: 'list', body: {text},
     action: {button: 'View batch details', sections: [{title: 'Select a medicine', rows: [...choices.values()]}]}});
+}
+
+async function latestDispatchReply(storeCode, optional = false) {
+  let records;
+  try {
+    records = await getStoreDispatches(storeCode);
+  } catch (error) {
+    if (!optional) throw error;
+    console.warn('Dispatch lookup unavailable:', error.message);
+    return null;
+  }
+  let latestDate = '';
+  let latestRecords = [];
+  for (const record of records) {
+    const date = dispatchDateKey(record.dispatch_date);
+    const parsed = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) continue;
+    if (date > latestDate) {
+      latestDate = date;
+      latestRecords = [];
+    }
+    if (date === latestDate) latestRecords.push(record);
+  }
+  if (!latestRecords.length) return null;
+
+  const displayDate = latestDate.split('-').reverse().join('/');
+  const dispatches = latestRecords.map((record, index) => [
+    `*${index + 1}. Docket / Invoice: ${record.docket_no || 'Not recorded'}*`,
+    record.courier && `Courier: ${record.courier}`,
+    record.tracking && `Tracking / AWB: ${record.tracking}`,
+    record.status && `Status: ${record.status}`,
+    record.boxes && `Boxes: ${record.boxes}`,
+    record.items && `Items: ${record.items}`
+  ].filter(Boolean).join('\n'));
+  return [
+    `*Latest Dispatch | Store ${storeCode}*`,
+    `Dispatch date: ${displayDate} | Records: ${dispatches.length}`,
+    '',
+    dispatches.join('\n\n')
+  ].join('\n');
 }
 
 async function handleTextMessage(incomingText, from) {
@@ -857,6 +923,10 @@ async function handleTextMessage(incomingText, from) {
   const medicine = cleanSearchTerm(match ? match[2] : text);
   const exactCodeRows = await findAvailability(medicine, true);
   if (exactCodeRows.length) return stockReply(`Drug code: ${medicine}`, exactCodeRows);
+  if (!match && /^\d{1,12}$/.test(medicine)) {
+    const dispatch = await latestDispatchReply(medicine, true);
+    if (dispatch) return dispatch;
+  }
   if (['agent', 'support', 'human'].includes(normalized)) {
     return config.business?.supportPhone ? `Call the store at ${config.business.supportPhone}.` : 'Please contact the store for help.';
   }
@@ -909,7 +979,24 @@ async function handleIncomingMessages(change) {
     const sessionKey = senderPhoneId() + ':' + message.from;
     const session = openOrTouchSession(message.from, incomingText, message.type === 'interactive');
     try {
+      const storeCommand = message.type === 'text'
+        ? incomingText.match(/^(?:(?:store|dispatch)(?: code)?\s*[:#-]?\s*|pmbjk[\s_-]*)(\d{1,12})$/i)
+        : null;
+      if (storeCommand) {
+        const code = storeCommand[1];
+        const dispatch = await latestDispatchReply(code);
+        await sendStockText(message.from, dispatch || `No dispatch records found for store ${code}.`);
+        if (session) scheduleSessionGoodbye(message.from);
+        continue;
+      }
       if (!session) {
+        if (message.type === 'text' && /^\d{5,12}$/.test(incomingText)) {
+          const dispatch = await latestDispatchReply(incomingText, true);
+          if (dispatch) {
+            await sendStockText(message.from, dispatch);
+            continue;
+          }
+        }
         console.log(`Inactive session ignored for ${message.from.slice(-4).padStart(message.from.length, '*')}.`);
         continue;
       }
@@ -932,12 +1019,16 @@ async function handleIncomingMessages(change) {
           '',
           '• Stock List: latest positive-stock Excel file',
           '- Short Expiry: check which batches expire within 1 to 12 months',
+          '- Top 400 Product List: download the website catalogue with current stock',
           '- Search Medicine: send a medicine name, barcode or drug code',
+          '- Track Dispatch: send Store 24737 with your store code',
           '',
           'Type *menu* to see the options again.'
         ].join('\n'));
       } else if (incomingText === 'menu_search_medicine') {
         await sendText(message.from, 'Send up to 4 medicine names or drug codes, separated by commas or line breaks. For numeric codes, spaces work too. Example: 465 472');
+      } else if (incomingText === 'menu_track_dispatch') {
+        await sendText(message.from, 'Send Store followed by your store code. Example: Store 24737.');
       } else if (incomingText === 'menu_short_expiry') {
         await sendShortExpiryMonthMenu(message.from);
       } else if (incomingText === 'menu_short_expiry_more') {
@@ -956,8 +1047,10 @@ async function handleIncomingMessages(change) {
         for (const page of shortExpiryMessages(rows, selectedExpiryMonths, 4)) {
           await sendStockText(message.from, page);
         }
-      } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)) {
-        const stockFile = await createStockListWorkbook();
+      } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)
+          || incomingText === 'menu_top_400' || isTop400Command(incomingText)) {
+        const top400 = incomingText === 'menu_top_400' || isTop400Command(incomingText);
+        const stockFile = await (top400 ? createTop400Workbook() : createStockListWorkbook());
         try {
           if (!stockFile.rowCount) {
             await sendText(message.from, 'There are currently no items in stock.');
@@ -966,7 +1059,9 @@ async function handleIncomingMessages(change) {
               message.from,
               stockFile.filePath,
               stockFile.filename,
-              `Latest stock list: ${stockFile.rowCount} item-batch rows.`
+              top400
+                ? `Top 400 Product List: ${top400Catalog.length} products. Unavailable products show Qty 0.`
+                : `Latest stock list: ${stockFile.rowCount} item-batch rows.`
             );
           }
         } finally {

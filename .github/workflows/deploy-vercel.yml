@@ -1,4 +1,4 @@
-﻿name: Deploy to Vercel
+name: Deploy to Vercel
 
 on:
   push:
@@ -14,8 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-    if: ${{ env.VERCEL_TOKEN != '' }}
     steps:
+      - name: Check Vercel credentials
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Set the VERCEL_TOKEN GitHub Actions secret before deploying."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -26,10 +32,10 @@ jobs:
         run: npm install -g vercel@latest
 
       - name: Pull Vercel environment
-        run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build
-        run: vercel build --prod --token=$VERCEL_TOKEN
+        run: vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy
-        run: vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

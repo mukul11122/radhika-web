@@ -16,6 +16,7 @@
     "prettier": "3.6.2"
   },
   "scripts": {
+    "deploy": "vercel --prod --yes",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node tests/test-stock-deduction.cjs && node tests/test-order-races.cjs && node tests/test-large-stock.cjs && node tests/test-stock-export.cjs && node tests/test-tracking.cjs && node tests/test-order-admin.cjs && node tests/test-order-import.cjs && node tests/test-order-insights.cjs && node tests/test-order-bulk.cjs && node tests/test-performance.cjs && node tests/test-performance-store.cjs && node tests/test-operations.cjs && node tests/test-kendra.cjs && node tests/test-alert-sorting.cjs && node tests/test-recovery-email.cjs && node tests/test-stock-management.cjs"

@@ -216,6 +216,19 @@ async function getDocketsByStore(rawStore) {
   return rows.map(toDocket);
 }
 
+async function getStoreDispatches(storeCode) {
+  if (!/^\d{1,12}$/.test(storeCode)) return [];
+  const pool = getQueryPool();
+  const [rows] = await pool.query(
+    `SELECT docket_no, courier, tracking, status, dispatch_date, boxes, items
+     FROM ${DOCKET_TABLE}
+     WHERE LOWER(TRIM(organization)) REGEXP ?
+     ORDER BY id DESC`,
+    [`^((pmbjk|pmjbk|pmbi)[[:space:]_-]*)?${storeCode}$`]
+  );
+  return rows;
+}
+
 async function stockTable() {
   const pool = await getPool();
   if (!stockReady)
@@ -300,6 +313,7 @@ module.exports = {
   upsertDocket,
   getDocketsByPhone,
   getDocketsByStore,
+  getStoreDispatches,
   getStock,
   lockStockSnapshot,
   replaceStock,

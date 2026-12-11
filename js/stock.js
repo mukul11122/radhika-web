@@ -709,13 +709,6 @@
       $('stock-updated').textContent = data.updatedAt
         ? 'Updated ' + new Date(data.updatedAt).toLocaleString('en-IN')
         : 'Waiting for stock upload';
-      $('medicine-total').textContent = new Set(records.map((r) => r.code)).size.toLocaleString(
-        'en-IN'
-      );
-      $('expiry-total').textContent = records.length.toLocaleString('en-IN');
-      $('batch-total').textContent = (
-        Array.isArray(data.items) ? data.items.length : 0
-      ).toLocaleString('en-IN');
       loading = false;
       page = 1;
       render();

@@ -601,11 +601,10 @@ const serviceKeywords = new Map([
   ['view options', 'menu']
 ]);
 
-function typedService(value, awaitingMenuChoice = false) {
+function typedService(value) {
   const keyword = cleanSearchTerm(value).toLowerCase().replace(/\s+/g, ' ');
-  const numberedChoice = /^press (\d+)$/.exec(keyword)
-    || (awaitingMenuChoice && /^(\d+)$/.exec(keyword));
-  if (numberedChoice && /^[1-9]$/.test(numberedChoice[1])) {
+  const numberedChoice = /^(?:press )?([1-9])\.?$/.exec(keyword);
+  if (numberedChoice) {
     return MAIN_MENU_SERVICES[Number(numberedChoice[1]) - 1]?.id;
   }
   if (isStockListCommand(keyword)) return 'menu_stock_list';
@@ -1026,11 +1025,8 @@ async function handleIncomingMessages(change) {
   for (const message of change.value?.messages || []) {
     if (!message.from) continue;
     const sessionKey = senderPhoneId() + ':' + message.from;
-    const previousSession = activeUserSessions.get(sessionKey);
-    const awaitingMenuChoice = previousSession?.awaitingMenuChoice
-      && Date.now() - previousSession.time < SESSION_TIMEOUT_MS;
     const typedCommand = message.type === 'text'
-      ? typedService(message.text?.body, awaitingMenuChoice)
+      ? typedService(message.text?.body)
       : undefined;
     const incomingText = message.type === 'text'
       ? typedCommand || cleanSearchTerm(message.text?.body)
@@ -1085,7 +1081,6 @@ async function handleIncomingMessages(change) {
         await sendStockText(message.from, stockReply(code, await findAvailability(code, true)));
       } else if (isMenuCommand(incomingText)) {
         await sendInteractiveMenu(message.from);
-        session.awaitingMenuChoice = true;
       } else if (incomingText === 'menu_help') {
         await sendText(message.from, [
           `*${config.business?.name || 'Radhika Agencies'} Bot Help*`,

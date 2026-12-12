@@ -598,7 +598,7 @@ function typedService(value) {
 }
 
 function isMenuCommand(value) {
-  return ['hi', 'hey', 'hello', 'hlo', 'namaste', 'menu', 'help', 'start'].includes(
+  return isSessionActivationCommand(value) || ['namaste', 'menu', 'help', 'start'].includes(
     cleanSearchTerm(value).toLowerCase()
   );
 }
@@ -681,7 +681,7 @@ function sessionGoodbye() {
 }
 
 function isSessionActivationCommand(value) {
-  return ['hi', 'hey', 'hello', 'hlo'].includes(
+  return ['hi', 'hii', 'hiii', 'hey', 'hello', 'hlo'].includes(
     cleanSearchTerm(value).toLowerCase()
   );
 }

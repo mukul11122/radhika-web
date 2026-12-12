@@ -1072,9 +1072,23 @@ async function handleIncomingMessages(change) {
           'Type *menu* to see the options again.'
         ].join('\n'));
       } else if (incomingText === 'menu_search_medicine') {
-        await sendText(message.from, 'Send up to 4 medicine names or drug codes, separated by commas or line breaks. For numeric codes, spaces work too. Example: 465 472');
+        await sendText(message.from, [
+          'Send up to 4 medicine names or drug codes, separated by commas or line breaks.',
+          'For numeric codes, spaces work too.',
+          '',
+          'Example 1: 465',
+          'Example 2: 465 472',
+          'Example 3:',
+          '465',
+          '472',
+          'Example 4: 465 472 1960 2261'
+        ].join('\n'));
       } else if (incomingText === 'menu_track_dispatch') {
-        await sendText(message.from, 'Send Store followed by your store code. Example: Store 24737.');
+        await sendText(message.from, [
+          'Send Store followed by your store code.',
+          'Example 1: Store 12555',
+          'Example 2: 12555'
+        ].join('\n'));
       } else if (incomingText === 'menu_short_expiry') {
         await sendShortExpiryMonthMenu(message.from);
       } else if (incomingText === 'menu_short_expiry_more') {
@@ -1101,7 +1115,7 @@ async function handleIncomingMessages(change) {
         } else {
           const rows = snapshot.items;
           const preview = rows.slice(0, 5).map(row =>
-            `• ${String(row.code).slice(0, 20)} — ${String(row.name).slice(0, 100)}`
+            `• DC ${String(row.code).slice(0, 20)} — ${String(row.name).slice(0, 100)}`
           );
           const report = await createInventoryWorkbook(rows, 'New Stock Available', true);
           try {

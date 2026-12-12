@@ -52,6 +52,11 @@ async function initDB() {
     const { DatabaseSync } = require('node:sqlite');
     const dbPath = process.env.DB_FILE || path.join(__dirname, 'submissions.db');
     sqliteDb = new DatabaseSync(dbPath);
+    // WAL + NORMAL keeps bulk imports fast (avoids an fsync per row).
+    try {
+      sqliteDb.exec('PRAGMA journal_mode = WAL');
+      sqliteDb.exec('PRAGMA synchronous = NORMAL');
+    } catch (e) { /* pragmas optional */ }
     sqliteDb.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT, type TEXT, name TEXT, email TEXT, phone TEXT,

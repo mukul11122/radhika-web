@@ -55,6 +55,9 @@
       <label>Excel file (.xlsx)
         <input type="file" name="file" accept=".xlsx,.xlsm" required>
       </label>
+      <label>Sheet name or number (optional)
+        <input type="text" name="sheet" placeholder="e.g. 2026-2027 — blank = last sheet with data">
+      </label>
       <button type="submit">Upload &amp; Import</button>
       <p class="msg" id="uploadMsg"></p>
     </form>
@@ -64,7 +67,10 @@
       Every row needs at least a <code>DOCKET NO.</code> or <code>MOBILE NUMBER</code> to be imported.
       Re-uploading the same <code>DOCKET NO.</code> + <code>MOBILE NUMBER</code> combination updates the existing row.
       If your file has no header row, the columns are assumed in the order above.
-      Rows with unexpected data are skipped — the rest still import.
+      Rows with unexpected data are skipped — the rest still import.<br><br>
+      <strong>Multiple sheets?</strong> The uploader reads the <strong>last sheet that has a recognizable header</strong> (usually the newest year).
+      To import a different sheet, type its name or 1-based number in the box above (e.g. <code>2026-2027</code> or <code>4</code>).
+      Title/banner rows above the real header are detected automatically.
     </div>
   </div>
 
@@ -111,6 +117,8 @@ document.getElementById('uploadForm').addEventListener('submit',async(e)=>{
   try{
     const fd=new FormData();
     fd.append('file', file);
+    const sheet=(e.target.querySelector('input[name=sheet]').value||'').trim();
+    if(sheet) fd.append('sheet', sheet);
     const res=await fetch('/api/courier/dockets/upload',{
       method:'POST',headers:{'Authorization':'Bearer '+getToken()},
       body:fd

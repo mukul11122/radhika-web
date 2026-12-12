@@ -163,6 +163,10 @@ const DOCKET_FIELD_ALIASES = {
     'store owner name',
     'owner',
     'owner name',
+    'dealer',
+    'dealer name',
+    'consignee',
+    'consignee name',
     'kendra owner',
     'shop owner',
     'proprietor',
@@ -171,23 +175,70 @@ const DOCKET_FIELD_ALIASES = {
   ],
 };
 
+const KNOWN_HEADERS = Object.values(DOCKET_FIELD_ALIASES).flat();
+
+function normHeader(c) {
+  return String(c == null ? '' : c)
+    .replace(/[_\s]+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
+
+function fmtExcelSerial(n) {
+  const d = new Date(EXCEL_EPOCH_MS + Math.round(n) * 86400000);
+  const dd = d.getUTCDate().toString().padStart(2, '0');
+  const mm = (d.getUTCMonth() + 1).toString().padStart(2, '0');
+  return dd + '/' + mm + '/' + d.getUTCFullYear();
+}
+
 function fmtDate(v) {
-  if (v instanceof Date) {
+  if (v instanceof Date && !isNaN(v)) {
     const d = v.getDate().toString().padStart(2, '0');
     const m = (v.getMonth() + 1).toString().padStart(2, '0');
     const y = v.getFullYear();
     return d + '/' + m + '/' + y;
   }
-  return String(v == null ? '' : v).trim();
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 100000) {
+    return fmtExcelSerial(v);
+  }
+  const s = String(v == null ? '' : v).trim();
+  if (/^\d{4,6}$/.test(s)) {
+    const n = Number(s);
+    if (n > 20000 && n < 80000) return fmtExcelSerial(n);
+  }
+  return s;
 }
 
+function normalizeCell(v) {
+  if (v == null) return '';
+  if (v instanceof Date) return fmtDate(v);
+  if (typeof v === 'object') {
+    if (Array.isArray(v.richText)) return v.richText.map((t) => t.text || '').join('').trim();
+    if (v.text != null) return String(v.text).trim();
+    if (v.result != null) return String(v.result).trim();
+    return '';
+  }
+  return String(v).trim();
+}
+
+function isEmptyCell(v) {
+  return normalizeCell(v) === '';
+}
+
+const FALLBACK_HEADERS = [
+  'date',
+  'storecode',
+  'docket no.',
+  'store owner',
+  'no of box',
+  'mobile number',
+  'courier name',
+];
+
 function mapDocketRow(headers, row) {
-  const norm = headers.map((h) =>
-    String(h == null ? '' : h)
-      .replace(/[_\s]+/g, ' ')
-      .trim()
-      .toLowerCase()
-  );
+  const norm = headers.map(normHeader);
   const used = new Set();
   const get = (field) => {
     for (const alias of DOCKET_FIELD_ALIASES[field]) {
@@ -198,24 +249,90 @@ function mapDocketRow(headers, row) {
         if (h === alias || h.includes(alias) || (alias.length >= 3 && alias.includes(h))) {
           used.add(i);
           const v = row[i];
-          return v == null ? '' : v;
+          // If this column is blank, keep looking for another alias that has a value.
+          if (isEmptyCell(v)) break;
+          return v;
         }
       }
     }
     return '';
   };
   return {
-    mobile: get('mobile'),
-    docket_no: get('docket_no'),
-    courier: get('courier'),
-    tracking: get('tracking'),
-    status: get('status'),
+    mobile: normalizeCell(get('mobile')),
+    docket_no: normalizeCell(get('docket_no')),
+    courier: normalizeCell(get('courier')),
+    tracking: normalizeCell(get('tracking')),
+    status: normalizeCell(get('status')),
     dispatch_date: fmtDate(get('dispatch_date')),
-    organization: get('organization'),
-    items: get('items'),
-    boxes: get('boxes'),
-    store_owner: get('store_owner'),
+    organization: normalizeCell(get('organization')),
+    items: normalizeCell(get('items')),
+    boxes: normalizeCell(get('boxes')),
+    store_owner: normalizeCell(get('store_owner')),
   };
+}
+
+function docketHeaderScore(values) {
+  const seen = new Set();
+  let score = 0;
+  for (const raw of values) {
+    const h = normHeader(raw);
+    if (!h || seen.has(h)) continue;
+    seen.add(h);
+    if (KNOWN_HEADERS.some((a) => h === a || h.includes(a) || (a.length >= 3 && a.includes(h)))) {
+      score++;
+    }
+  }
+  return score;
+}
+
+// Find the most likely header row. Rows that repeat a single title (banner rows)
+// are ignored so a title like "TRACK DOCKET LIST" cannot outscore the real header.
+function detectHeaderRow(sheet) {
+  let best = { rowNum: 0, headers: FALLBACK_HEADERS, score: 0 };
+  const scanLimit = Math.min(15, sheet.rowCount);
+  for (let r = 1; r <= scanLimit; r++) {
+    const raw = sheet.getRow(r).values.slice(1);
+    const distinct = new Set(raw.map(normHeader).filter(Boolean));
+    if (distinct.size < 2) continue;
+    const score = docketHeaderScore(raw);
+    if (score > best.score) best = { rowNum: r, headers: raw.map(normHeader), score };
+  }
+  if (best.score < 2) return { rowNum: 0, headers: FALLBACK_HEADERS.slice(), score: 0 };
+  return best;
+}
+
+// Default to the last worksheet that has a recognizable header (newest data),
+// unless the caller asks for a specific sheet by name or 1-based index.
+function pickWorksheet(workbook, requested) {
+  const sheets = workbook.worksheets || [];
+  if (!sheets.length) return null;
+  const q = String(requested == null ? '' : requested).trim();
+  if (q) {
+    const lower = q.toLowerCase();
+    const byName = sheets.find((s) => s.name.trim().toLowerCase() === lower);
+    if (byName) return byName;
+    const idx = Number(q);
+    if (Number.isInteger(idx) && idx >= 1 && idx <= sheets.length) return sheets[idx - 1];
+    const byPartial = sheets.find((s) => s.name.toLowerCase().includes(lower));
+    if (byPartial) return byPartial;
+  }
+  for (let i = sheets.length - 1; i >= 0; i--) {
+    if (detectHeaderRow(sheets[i]).rowNum > 0) return sheets[i];
+  }
+  return sheets[0];
+}
+
+async function mapLimit(items, limit, fn) {
+  let next = 0;
+  const size = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: size }, async () => {
+    while (true) {
+      const i = next++;
+      if (i >= items.length) break;
+      await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
 }
 
 const { courierTrackUrl } = require('../lib/courier-tracking');
@@ -351,77 +468,48 @@ app.post('/api/courier/dockets/upload', authCourier, upload.single('file'), asyn
     const buf = req.file.buffer;
     const workbook = new (require('exceljs').Workbook)();
     await workbook.xlsx.load(buf);
-    const sheet = workbook.worksheets[0];
+    const sheet = pickWorksheet(workbook, req.body && req.body.sheet);
     if (!sheet) return res.status(400).json({ ok: false, message: 'Excel sheet is empty.' });
-    const KNOWN_HEADERS = Object.values(DOCKET_FIELD_ALIASES).flat();
-    const normHeader = (c) =>
-      String(c == null ? '' : c)
-        .replace(/[_\s]+/g, ' ')
-        .trim()
-        .toLowerCase();
-    let headerRowNum = 0,
-      headerRow = [],
-      bestScore = 0;
-    const scanLimit = Math.min(10, sheet.rowCount);
-    for (let r = 1; r <= scanLimit; r++) {
-      const norm = sheet.getRow(r).values.slice(1).map(normHeader);
-      let score = 0;
-      for (const h of norm) {
-        if (
-          h &&
-          KNOWN_HEADERS.some((a) => h === a || h.includes(a) || (a.length >= 3 && a.includes(h)))
-        )
-          score++;
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        headerRowNum = r;
-        headerRow = norm;
-      }
-    }
-    if (bestScore === 0) {
-      headerRowNum = 0;
-      headerRow = [
-        'date',
-        'storecode',
-        'docket no.',
-        'store owner',
-        'no of box',
-        'mobile number',
-        'courier name',
-      ];
-    }
+    const { rowNum: headerRowNum, headers: headerRow } = detectHeaderRow(sheet);
     let inserted = 0,
       skipped = 0,
       errors = 0;
+    const seenKeys = new Set();
+    const rowsToImport = [];
     for (let r = headerRowNum + 1; r <= sheet.rowCount; r++) {
       const cells = sheet.getRow(r).values.slice(1);
-      if (
-        !cells ||
-        cells.length === 0 ||
-        cells.every((v) => v === null || v === undefined || String(v).trim() === '')
-      )
+      if (!cells || cells.length === 0 || cells.every(isEmptyCell)) continue;
+      const mapped = mapDocketRow(headerRow, cells);
+      const mobile = db.normalizePhone(mapped.mobile);
+      const docketNo = String(mapped.docket_no || '').trim();
+      if (!mobile && !docketNo) {
+        skipped++;
         continue;
+      }
+      // Mirror the upsert key: docket number, else the mobile number.
+      const key = docketNo ? 'DKT|' + docketNo.toLowerCase() : 'MOB|' + mobile;
+      if (seenKeys.has(key)) {
+        skipped++;
+        continue;
+      }
+      seenKeys.add(key);
+      rowsToImport.push({ mapped, rowNum: r });
+    }
+    await mapLimit(rowsToImport, 6, async ({ mapped, rowNum }) => {
       try {
-        const mapped = mapDocketRow(headerRow, cells);
-        const mobile = db.normalizePhone(mapped.mobile);
-        const docketNo = String(mapped.docket_no || '').trim();
-        if (!mobile && !docketNo) {
-          skipped++;
-          continue;
-        }
-        await db.upsertDocket(mapped, r);
+        await db.upsertDocket(mapped, rowNum);
         inserted++;
       } catch (rowErr) {
         errors++;
       }
-    }
+    });
     res.json({
       ok: true,
       inserted,
       skipped,
       errors,
-      message: `Imported ${inserted} docket(s), skipped ${skipped} row(s)${errors ? ', ' + errors + ' row(s) with errors' : ''}.`,
+      sheet: sheet.name,
+      message: `Imported ${inserted} docket(s) from "${sheet.name}", skipped ${skipped} row(s)${errors ? ', ' + errors + ' row(s) with errors' : ''}.`,
     });
   } catch (err) {
     console.error(err);

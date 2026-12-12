@@ -85,6 +85,7 @@ async function initializePool(pool) {
   await require('../lib/performance-store').setup(pool);
   await require('../lib/operations').setup(pool);
   await require('../lib/kendra').setup(pool);
+  await require('../lib/stock-notifications').setup(pool);
   return pool;
 }
 
@@ -275,11 +276,20 @@ async function replaceStock(items) {
   } finally {
     c.release();
   }
+  await deliverStockNotifications();
   return snapshot;
 }
 async function syncStockRows(connection, snapshot, previous) {
   await require('../lib/performance-store').sync(connection, snapshot, previous);
   await require('../lib/stock-shortages').record(connection, snapshot, Date.now(), previous);
+  await require('../lib/stock-notifications').enqueue(connection, previous, snapshot);
+}
+async function deliverStockNotifications() {
+  try {
+    await require('../lib/stock-notifications').deliver(await getPool());
+  } catch (error) {
+    console.warn('[stock-alert] delivery pending retry', error.code || error.name);
+  }
 }
 async function getStockAlerts(query) {
   const pool = await stockTable();
@@ -301,6 +311,7 @@ module.exports = {
   recordAudit,
   optimizedOrders: true,
   syncStockRows,
+  deliverStockNotifications,
   getStockAlerts,
   getLowStockCount,
   dashboardCached,

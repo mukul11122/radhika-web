@@ -6,7 +6,9 @@ const http = require('http');
 const path = require('path');
 const { websiteInventory } = require('./website-stock');
 const top400Catalog = require('../assets/top-400.json');
-const { getStoreDispatches } = require('../api/db');
+const { getStoreDispatches, getPool, getQueryPool } = require('../api/db');
+const { readLatest: readNewStock } = require('../lib/new-stock');
+const { subscription: stockSubscription } = require('../lib/stock-notifications');
 const { dateKey: dispatchDateKey } = require('../lib/admin-dockets');
 const ExcelJS = require('exceljs');
 
@@ -201,6 +203,7 @@ async function sendInteractiveMenu(to, batchList) {
             rows: [
               { id: 'menu_stock_list', title: 'Stock List', description: 'Download the latest stock spreadsheet' },
               { id: 'menu_top_400', title: 'Top 400 Product List', description: 'Download the Top 400 products in Excel' },
+              { id: 'menu_new_stock', title: 'New Stock Available', description: 'View the latest New Stock list and Excel' },
               { id: 'menu_short_expiry', title: 'Short Expiry', description: 'Choose expiry period from 1 to 12 months' },
               { id: 'menu_search_medicine', title: 'Search Medicine', description: 'Search by medicine name or drug code' },
               { id: 'menu_track_dispatch', title: 'Track Dispatch', description: 'Find the latest dispatch by store code' },
@@ -573,6 +576,27 @@ function isTop400Command(value) {
   return /^top[\s-]*400(?:[\s-]+(?:products?(?:[\s-]+list)?|list))?$/i.test(cleanSearchTerm(value));
 }
 
+function isNewStockCommand(value) {
+  return /^new stock(?: available)?$/i.test(value);
+}
+
+const serviceKeywords = new Map([
+  ['short expiry', 'menu_short_expiry'],
+  ['search medicine', 'menu_search_medicine'],
+  ['track dispatch', 'menu_track_dispatch'],
+  ['help', 'menu_help'],
+  ['menu', 'menu'],
+  ['view options', 'menu']
+]);
+
+function typedService(value) {
+  const keyword = cleanSearchTerm(value).toLowerCase().replace(/\s+/g, ' ');
+  if (isStockListCommand(keyword)) return 'menu_stock_list';
+  if (isTop400Command(keyword)) return 'menu_top_400';
+  if (isNewStockCommand(keyword)) return 'menu_new_stock';
+  return serviceKeywords.get(keyword);
+}
+
 function isMenuCommand(value) {
   return ['hi', 'hey', 'hello', 'hlo', 'namaste', 'menu', 'help', 'start'].includes(
     cleanSearchTerm(value).toLowerCase()
@@ -689,15 +713,15 @@ function scheduleSessionGoodbye(from) {
   timer.unref();
 }
 
-function openOrTouchSession(from, text, isInteractive) {
+function openOrTouchSession(from, text, explicitService) {
   const sessionKey = senderPhoneId() + ':' + from;
   const now = Date.now();
   const lastActivity = activeUserSessions.get(sessionKey);
   const isActive = lastActivity !== undefined
     && now - lastActivity.time < SESSION_TIMEOUT_MS;
 
-  if (!isActive && !isInteractive && !isSessionActivationCommand(text)
-      && !isShortExpiryCommand(text) && !isTop400Command(text)) {
+  if (!isActive && !explicitService && !isSessionActivationCommand(text)
+      && !isShortExpiryCommand(text)) {
     activeUserSessions.delete(sessionKey);
     clearSessionGoodbyeTimer(from);
     return false;
@@ -732,7 +756,7 @@ async function createTop400Workbook() {
   return createInventoryWorkbook(rows, 'Top 400 Product List');
 }
 
-async function createInventoryWorkbook(rows, title) {
+async function createInventoryWorkbook(rows, title, newStock = false) {
   const createdAt = new Date();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = config.business?.name || 'POS WhatsApp Bot';
@@ -742,7 +766,14 @@ async function createInventoryWorkbook(rows, title) {
     views: [{ state: 'frozen', ySplit: 1 }]
   });
 
-  sheet.columns = [
+  sheet.columns = newStock ? [
+    { header: 'Drug Code', key: 'code', width: 18 },
+    { header: 'HSN', key: 'hsn', width: 16 },
+    { header: 'Medicine Name', key: 'name', width: 56 },
+    { header: 'Pack Size', key: 'uom', width: 16 },
+    { header: 'Batch No', key: 'batch', width: 20 },
+    { header: 'Expiry Date', key: 'expiry', width: 18 }
+  ] : [
     { header: 'Medicine Code', key: 'code', width: 18 },
     { header: 'Medicine Name', key: 'name', width: 42 },
     { header: 'Pack Size', key: 'packSize', width: 16 },
@@ -753,7 +784,7 @@ async function createInventoryWorkbook(rows, title) {
   ];
 
   for (const row of rows) {
-    sheet.addRow({
+    sheet.addRow(newStock ? row : {
       code: row.code || '',
       name: row.name || '',
       packSize: row.packSize || '',
@@ -772,10 +803,12 @@ async function createInventoryWorkbook(rows, title) {
     cell.alignment = { vertical: 'middle' };
   });
 
-  sheet.getColumn('expiryDate').numFmt = 'dd-mmm-yyyy';
-  sheet.getColumn('availableQty').numFmt = '#,##0.00';
-  sheet.getColumn('mrp').numFmt = '"â‚¹"#,##0.00';
-  sheet.autoFilter = `A1:G${Math.max(sheet.rowCount, 1)}`;
+  if (!newStock) {
+    sheet.getColumn('expiryDate').numFmt = 'dd-mmm-yyyy';
+    sheet.getColumn('availableQty').numFmt = '#,##0.00';
+    sheet.getColumn('mrp').numFmt = '"â‚¹"#,##0.00';
+  }
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: sheet.rowCount, column: sheet.columnCount } };
 
   const exportDirectory = process.env.VERCEL ? require('node:os').tmpdir() : path.join(__dirname, '..', 'exports');
   await fs.promises.mkdir(exportDirectory, { recursive: true });
@@ -970,15 +1003,27 @@ function privacyPolicy() {
 async function handleIncomingMessages(change) {
   for (const message of change.value?.messages || []) {
     if (!message.from) continue;
+    const typedCommand = message.type === 'text' ? typedService(message.text?.body) : undefined;
     const incomingText = message.type === 'text'
-      ? cleanSearchTerm(message.text?.body)
+      ? typedCommand || cleanSearchTerm(message.text?.body)
       : interactiveReplyId(message);
     if (!incomingText) continue;
 
     console.log(`Incoming WhatsApp ${message.type} received from ${message.from.slice(-4).padStart(message.from.length, '*')}.`);
     const sessionKey = senderPhoneId() + ':' + message.from;
-    const session = openOrTouchSession(message.from, incomingText, message.type === 'interactive');
+    const session = openOrTouchSession(message.from, incomingText, Boolean(typedCommand) || message.type === 'interactive');
     try {
+      const alert = message.type === 'text' && incomingText.match(/^(STOP )?ALERT ([A-Z0-9][A-Z0-9._-]{0,63})$/i);
+      if (alert) {
+        const [, cancel, rawCode] = alert;
+        const code = rawCode.toUpperCase();
+        await stockSubscription(await getPool(), message.from, code, Boolean(cancel));
+        await sendText(message.from, cancel
+          ? `Stock alert cancelled for drug code ${code}.`
+          : `Stock alert enabled for drug code ${code}. We will notify you when this code is newly added to the stock list. To cancel, send STOP ALERT ${code}.`);
+        if (session) scheduleSessionGoodbye(message.from);
+        continue;
+      }
       const storeCommand = message.type === 'text'
         ? incomingText.match(/^(?:(?:store|dispatch)(?: code)?\s*[:#-]?\s*|pmbjk[\s_-]*)(\d{1,12})$/i)
         : null;
@@ -1002,7 +1047,7 @@ async function handleIncomingMessages(change) {
       }
       const selectedExpiryMonths = shortExpiryMenuMonths(incomingText)
         ?? shortExpiryMonths(incomingText);
-      const terms = message.type === 'text'
+      const terms = message.type === 'text' && !typedCommand
         ? String(message.text?.body || '').split(/[,;\r\n]+/).map(term => term.trim()).filter(Boolean)
             .flatMap(term => /^\d+(?:\s+\d+)+$/.test(term) ? term.split(/\s+/) : [term])
         : [];
@@ -1022,6 +1067,7 @@ async function handleIncomingMessages(change) {
           '- Top 400 Product List: download the website catalogue with current stock',
           '- Search Medicine: send a medicine name, barcode or drug code',
           '- Track Dispatch: send Store 24737 with your store code',
+          '- Stock alerts: send ALERT 2261 to subscribe or STOP ALERT 2261 to cancel',
           '',
           'Type *menu* to see the options again.'
         ].join('\n'));
@@ -1047,9 +1093,30 @@ async function handleIncomingMessages(change) {
         for (const page of shortExpiryMessages(rows, selectedExpiryMonths, 4)) {
           await sendStockText(message.from, page);
         }
-      } else if (incomingText === 'menu_stock_list' || isStockListCommand(incomingText)
-          || incomingText === 'menu_top_400' || isTop400Command(incomingText)) {
-        const top400 = incomingText === 'menu_top_400' || isTop400Command(incomingText);
+      } else if (incomingText === 'menu_new_stock') {
+        const saved = await readNewStock(getQueryPool());
+        const snapshot = saved ? JSON.parse(saved.payload) : null;
+        if (!snapshot?.items?.length) {
+          await sendText(message.from, 'No New Stock list has been published yet.');
+        } else {
+          const rows = snapshot.items;
+          const preview = rows.slice(0, 5).map(row =>
+            `• ${String(row.code).slice(0, 20)} — ${String(row.name).slice(0, 100)}`
+          );
+          const report = await createInventoryWorkbook(rows, 'New Stock Available', true);
+          try {
+            await sendDocument(message.from, report.filePath, report.filename, [
+              '*New Stock Available*',
+              `${rows.length} batch rows. Full list attached.`,
+              '',
+              ...preview
+            ].join('\n'));
+          } finally {
+            await fs.promises.unlink(report.filePath).catch(error => console.warn('Temporary file cleanup failed:', error.message));
+          }
+        }
+      } else if (incomingText === 'menu_stock_list' || incomingText === 'menu_top_400') {
+        const top400 = incomingText === 'menu_top_400';
         const stockFile = await (top400 ? createTop400Workbook() : createStockListWorkbook());
         try {
           if (!stockFile.rowCount) {

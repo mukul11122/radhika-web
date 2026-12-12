@@ -44,7 +44,7 @@ const { schema } = require('../lib/order-admin');
     process: { env: {} },
     module: { exports: {} },
     require: (name) => {
-      if (['../lib/performance-store', '../lib/operations', '../lib/kendra'].includes(name))
+      if (['../lib/performance-store', '../lib/operations', '../lib/kendra', '../lib/stock-notifications'].includes(name))
         return { setup: async () => {} };
       assert.equal(name, 'mysql2/promise');
       return {

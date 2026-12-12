@@ -7,6 +7,7 @@ const path = require('path');
 const { websiteInventory } = require('./website-stock');
 const top400Catalog = require('../assets/top-400.json');
 const { getStoreDispatches, getPool, getQueryPool } = require('../api/db');
+const { courierTrackUrl } = require('../lib/courier-tracking');
 const { readLatest: readNewStock } = require('../lib/new-stock');
 const { subscription: stockSubscription } = require('../lib/stock-notifications');
 const { dateKey: dispatchDateKey } = require('../lib/admin-dockets');
@@ -178,6 +179,17 @@ async function sendText(to, body) {
   console.log('WhatsApp reply accepted by Meta.');
 }
 
+const MAIN_MENU_SERVICES = [
+  { id: 'menu_stock_list', title: 'Stock List', description: 'Download the latest stock spreadsheet' },
+  { id: 'menu_top_400', title: 'Top 400 Product List', description: 'Download the Top 400 products in Excel' },
+  { id: 'menu_new_stock', title: 'New Stock Available', description: 'View the latest New Stock list and Excel' },
+  { id: 'menu_short_expiry', title: 'Short Expiry', description: 'Choose expiry period from 1 to 12 months' },
+  { id: 'menu_search_medicine', title: 'Search Medicine', description: 'Search by medicine name or drug code' },
+  { id: 'menu_track_dispatch', title: 'Track Dispatch', description: 'Find the latest dispatch by store code' },
+  { id: 'menu_website', title: 'Website Link', description: 'Open the online Stock Directory' },
+  { id: 'menu_help', title: 'Help', description: 'Learn how to use this bot' }
+];
+
 async function sendInteractiveMenu(to, batchList) {
   const version = config.whatsapp.graphApiVersion || 'v25.0';
   const endpoint = `https://graph.facebook.com/${version}/${senderPhoneId()}/messages`;
@@ -194,21 +206,19 @@ async function sendInteractiveMenu(to, batchList) {
       interactive: batchList || {
         type: 'list',
         body: {
-          text: `Welcome to ${config.business?.name || 'Radhika Agencies'}! How can we help?`
+          text: [
+            `Welcome to ${config.business?.name || 'Radhika Agencies'}! How can we help?`,
+            '',
+            ...MAIN_MENU_SERVICES.map(({ title }, index) => `${index + 1}. ${title}`),
+            '',
+            'Tap View Options or reply with a number. Example: Press 1'
+          ].join('\n')
         },
         action: {
           button: 'View Options',
           sections: [{
             title: 'Services',
-            rows: [
-              { id: 'menu_stock_list', title: 'Stock List', description: 'Download the latest stock spreadsheet' },
-              { id: 'menu_top_400', title: 'Top 400 Product List', description: 'Download the Top 400 products in Excel' },
-              { id: 'menu_new_stock', title: 'New Stock Available', description: 'View the latest New Stock list and Excel' },
-              { id: 'menu_short_expiry', title: 'Short Expiry', description: 'Choose expiry period from 1 to 12 months' },
-              { id: 'menu_search_medicine', title: 'Search Medicine', description: 'Search by medicine name or drug code' },
-              { id: 'menu_track_dispatch', title: 'Track Dispatch', description: 'Find the latest dispatch by store code' },
-              { id: 'menu_help', title: 'Help', description: 'Learn how to use this bot' }
-            ]
+            rows: MAIN_MENU_SERVICES
           }]
         }
       }
@@ -584,13 +594,20 @@ const serviceKeywords = new Map([
   ['short expiry', 'menu_short_expiry'],
   ['search medicine', 'menu_search_medicine'],
   ['track dispatch', 'menu_track_dispatch'],
+  ['website link', 'menu_website'],
+  ['website', 'menu_website'],
   ['help', 'menu_help'],
   ['menu', 'menu'],
   ['view options', 'menu']
 ]);
 
-function typedService(value) {
+function typedService(value, awaitingMenuChoice = false) {
   const keyword = cleanSearchTerm(value).toLowerCase().replace(/\s+/g, ' ');
+  const numberedChoice = /^press (\d+)$/.exec(keyword)
+    || (awaitingMenuChoice && /^(\d+)$/.exec(keyword));
+  if (numberedChoice && /^[1-9]$/.test(numberedChoice[1])) {
+    return MAIN_MENU_SERVICES[Number(numberedChoice[1]) - 1]?.id;
+  }
   if (isStockListCommand(keyword)) return 'menu_stock_list';
   if (isTop400Command(keyword)) return 'menu_top_400';
   if (isNewStockCommand(keyword)) return 'menu_new_stock';
@@ -923,14 +940,19 @@ async function latestDispatchReply(storeCode, optional = false) {
   if (!latestRecords.length) return null;
 
   const displayDate = latestDate.split('-').reverse().join('/');
-  const dispatches = latestRecords.map((record, index) => [
-    `*${index + 1}. Docket / Invoice: ${record.docket_no || 'Not recorded'}*`,
-    record.courier && `Courier: ${record.courier}`,
-    record.tracking && `Tracking / AWB: ${record.tracking}`,
-    record.status && `Status: ${record.status}`,
-    record.boxes && `Boxes: ${record.boxes}`,
-    record.items && `Items: ${record.items}`
-  ].filter(Boolean).join('\n'));
+  const dispatches = latestRecords.map((record, index) => {
+    const trackingNumber = String(record.tracking ?? '').trim();
+    const trackingLink = trackingNumber ? courierTrackUrl(record.courier) : '';
+    return [
+      `*${index + 1}. Docket / Invoice: ${record.docket_no || 'Not recorded'}*`,
+      record.courier && `Courier: ${record.courier}`,
+      trackingNumber && `Tracking / AWB: ${trackingNumber}`,
+      trackingLink && `Track Parcel: ${trackingLink}`,
+      record.status && `Status: ${record.status}`,
+      record.boxes && `Boxes: ${record.boxes}`,
+      record.items && `Items: ${record.items}`
+    ].filter(Boolean).join('\n');
+  });
   return [
     `*Latest Dispatch | Store ${storeCode}*`,
     `Dispatch date: ${displayDate} | Records: ${dispatches.length}`,
@@ -1003,14 +1025,19 @@ function privacyPolicy() {
 async function handleIncomingMessages(change) {
   for (const message of change.value?.messages || []) {
     if (!message.from) continue;
-    const typedCommand = message.type === 'text' ? typedService(message.text?.body) : undefined;
+    const sessionKey = senderPhoneId() + ':' + message.from;
+    const previousSession = activeUserSessions.get(sessionKey);
+    const awaitingMenuChoice = previousSession?.awaitingMenuChoice
+      && Date.now() - previousSession.time < SESSION_TIMEOUT_MS;
+    const typedCommand = message.type === 'text'
+      ? typedService(message.text?.body, awaitingMenuChoice)
+      : undefined;
     const incomingText = message.type === 'text'
       ? typedCommand || cleanSearchTerm(message.text?.body)
       : interactiveReplyId(message);
     if (!incomingText) continue;
 
     console.log(`Incoming WhatsApp ${message.type} received from ${message.from.slice(-4).padStart(message.from.length, '*')}.`);
-    const sessionKey = senderPhoneId() + ':' + message.from;
     const session = openOrTouchSession(message.from, incomingText, Boolean(typedCommand) || message.type === 'interactive');
     try {
       const alert = message.type === 'text' && incomingText.match(/^(STOP )?ALERT ([A-Z0-9][A-Z0-9._-]{0,63})$/i);
@@ -1058,6 +1085,7 @@ async function handleIncomingMessages(change) {
         await sendStockText(message.from, stockReply(code, await findAvailability(code, true)));
       } else if (isMenuCommand(incomingText)) {
         await sendInteractiveMenu(message.from);
+        session.awaitingMenuChoice = true;
       } else if (incomingText === 'menu_help') {
         await sendText(message.from, [
           `*${config.business?.name || 'Radhika Agencies'} Bot Help*`,
@@ -1083,6 +1111,8 @@ async function handleIncomingMessages(change) {
           '472',
           'Example 4: 465 472 1960 2261'
         ].join('\n'));
+      } else if (incomingText === 'menu_website') {
+        await sendText(message.from, 'Browse live stock and order online:\nhttps://www.radhikaagencies.com/stock.html');
       } else if (incomingText === 'menu_track_dispatch') {
         await sendText(message.from, [
           'Send Store followed by your store code.',

@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const ExcelJS = require('exceljs');
 const nodemailer = require('nodemailer');
+const multer = require('multer');
 const db = require('./db');
 
 // Load .env if present
@@ -11,6 +12,7 @@ try { require('dotenv').config(); } catch (e) { /* dotenv optional */ }
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Multiple courier accounts. Set COURIER_ACCOUNTS="user1:pass1,user2:pass2,..." in env to override.
 // Default accounts (CHANGE these before going live):
@@ -365,14 +367,28 @@ function courierTrackUrl(courier, tracking) {
   return '';
 }
 
-// Courier: upload dockets via Excel (base64) — protected
-app.post('/api/courier/dockets/upload', authCourier, async (req, res) => {
-  try {
-    const { filename, data } = req.body || {};
-    if (!data || typeof data !== 'string') {
-      return res.status(400).json({ ok: false, message: 'No file data provided.' });
+// Courier: upload dockets via Excel — protected.
+// Accepts multipart/form-data (field: "file") and, for older clients, a base64 JSON body.
+app.post('/api/courier/dockets/upload', authCourier, (req, res, next) => {
+  upload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ ok: false, message: 'File is too large. Maximum size is 10 MB.' });
     }
-    const buf = Buffer.from(data.replace(/^data:.*;base64,/, ''), 'base64');
+    return res.status(400).json({ ok: false, message: 'Could not read the uploaded file.' });
+  });
+}, async (req, res) => {
+  try {
+    let buf;
+    if (req.file && req.file.buffer) {
+      buf = req.file.buffer;
+    } else {
+      const { data } = req.body || {};
+      if (!data || typeof data !== 'string') {
+        return res.status(400).json({ ok: false, message: 'No file data provided.' });
+      }
+      buf = Buffer.from(data.replace(/^data:.*;base64,/, ''), 'base64');
+    }
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buf);
     const sheet = workbook.worksheets[0];

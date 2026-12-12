@@ -94,6 +94,17 @@ async function initDockets() {
       if (!/duplicate column/i.test(e.message)) throw e;
     }
   }
+  try {
+    if (mode === 'mysql') {
+      await mysqlPool.query(`CREATE INDEX idx_dockets_mobile_docket ON ${DOCKET_TABLE} (mobile(64), docket_no(191))`);
+    } else {
+      sqliteDb.exec(`CREATE INDEX IF NOT EXISTS idx_dockets_mobile_docket ON ${DOCKET_TABLE} (mobile, docket_no)`);
+    }
+  } catch (e) {
+    if (!/duplicate key name|already exists/i.test(e.message)) {
+      console.warn('[db] docket index not created:', e.message);
+    }
+  }
 }
 
 async function insertSubmission(data) {
@@ -136,18 +147,18 @@ async function ping() {
   return true;
 }
 
-module.exports = { initDB, insertSubmission, getSubmissions, normalizePhone, upsertDocket, getDocketsByPhone, getDocketsByStore, ping };
+module.exports = { initDB, insertSubmission, getSubmissions, normalizePhone, upsertDocket, bulkUpsertDockets, getDocketsByPhone, getDocketsByStore, ping };
 
 // Insert or update a docket keyed by (mobile, docket_no).
 // Re-uploading the same mobile+docket row updates it instead of duplicating.
 // Falls back to store code + row number when mobile and docket are both absent.
-async function upsertDocket(data, rowKey) {
+function docketValues(data, rowKey) {
   const mobile = normalizePhone(data.mobile);
   const docketNo = String(data.docket_no || '').trim();
   const storeCode = String(data.organization || '').trim();
   const key = docketNo || (mobile ? ('MOB-' + mobile) : (storeCode ? ('STORE-' + storeCode.toLowerCase() + (rowKey ? '-' + rowKey : '')) : ''));
   if (!mobile && !docketNo && !storeCode) return null;
-  const values = {
+  return {
     mobile,
     docket_no: key,
     courier: String(data.courier || '').trim(),
@@ -159,6 +170,12 @@ async function upsertDocket(data, rowKey) {
     boxes: String(data.boxes || '').trim(),
     store_owner: String(data.store_owner || '').trim()
   };
+}
+
+async function upsertDocket(data, rowKey) {
+  const values = docketValues(data, rowKey);
+  if (!values) return null;
+  const { mobile, docket_no: key } = values;
   if (mode === 'mysql') {
     const [rows] = await mysqlPool.query(
       `SELECT id FROM ${DOCKET_TABLE} WHERE mobile=? AND docket_no=?`,
@@ -189,6 +206,87 @@ async function upsertDocket(data, rowKey) {
   const stmt = sqliteDb.prepare(`INSERT INTO ${DOCKET_TABLE} (${DOCKET_COLS.join(',')}) VALUES (${DOCKET_COLS.map(() => '?').join(',')})`);
   const info = stmt.run(...DOCKET_COLS.map(c => values[c]));
   return Number(info.lastInsertRowid);
+}
+
+// Import many dockets quickly. MySQL uses a temporary staging table (bulk
+// insert + update join); SQLite wraps the writes in one transaction.
+async function bulkUpsertDockets(entries) {
+  const byKey = new Map();
+  for (const entry of entries || []) {
+    const values = docketValues(entry.data || entry.mapped, entry.rowKey || entry.rowNum);
+    if (values) byKey.set(values.mobile + '\u0000' + values.docket_no, values);
+  }
+  const values = Array.from(byKey.values());
+  if (!values.length) return { inserted: 0, updated: 0, total: 0 };
+
+  if (mode === 'mysql') {
+    const conn = await mysqlPool.getConnection();
+    try {
+      await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import');
+      await conn.query(`CREATE TEMPORARY TABLE dockets_import LIKE ${DOCKET_TABLE}`);
+      const CHUNK = 400;
+      for (let i = 0; i < values.length; i += CHUNK) {
+        const chunk = values.slice(i, i + CHUNK);
+        const placeholders = chunk.map(() => `(${DOCKET_COLS.map(() => '?').join(',')})`).join(',');
+        await conn.query(
+          `INSERT INTO dockets_import (${DOCKET_COLS.join(',')}) VALUES ${placeholders}`,
+          chunk.flatMap(v => DOCKET_COLS.map(c => v[c]))
+        );
+      }
+      const updateCols = DOCKET_COLS.filter(c => c !== 'mobile' && c !== 'docket_no');
+      await conn.query(
+        `UPDATE ${DOCKET_TABLE} d
+           JOIN dockets_import t ON d.mobile = t.mobile AND d.docket_no = t.docket_no
+           SET ${updateCols.map(c => `d.${c} = t.${c}`).join(', ')}`
+      );
+      const [[matched]] = await conn.query(
+        `SELECT COUNT(*) AS c FROM dockets_import t
+           JOIN ${DOCKET_TABLE} d ON d.mobile = t.mobile AND d.docket_no = t.docket_no`
+      );
+      await conn.query(
+        `DELETE t FROM dockets_import t
+           JOIN ${DOCKET_TABLE} d ON d.mobile = t.mobile AND d.docket_no = t.docket_no`
+      );
+      const [ins] = await conn.query(
+        `INSERT INTO ${DOCKET_TABLE} (${DOCKET_COLS.join(',')})
+         SELECT ${DOCKET_COLS.map(c => `t.${c}`).join(', ')} FROM dockets_import t`
+      );
+      await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import');
+      return { inserted: ins.affectedRows || 0, updated: Number(matched && matched.c) || 0, total: values.length };
+    } catch (e) {
+      try { await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import'); } catch (ignored) { /* ignore */ }
+      throw e;
+    } finally {
+      conn.release();
+    }
+  }
+
+  const find = sqliteDb.prepare(`SELECT id FROM ${DOCKET_TABLE} WHERE mobile=? AND docket_no=?`);
+  const update = sqliteDb.prepare(
+    `UPDATE ${DOCKET_TABLE} SET courier=?, tracking=?, status=?, dispatch_date=?, organization=?, items=?, boxes=?, store_owner=? WHERE id=?`
+  );
+  const insert = sqliteDb.prepare(
+    `INSERT INTO ${DOCKET_TABLE} (${DOCKET_COLS.join(',')}) VALUES (${DOCKET_COLS.map(() => '?').join(',')})`
+  );
+  let created = 0, updated = 0;
+  sqliteDb.exec('BEGIN IMMEDIATE');
+  try {
+    for (const v of values) {
+      const existing = find.get(v.mobile, v.docket_no);
+      if (existing) {
+        update.run(v.courier, v.tracking, v.status, v.dispatch_date, v.organization, v.items, v.boxes, v.store_owner, existing.id);
+        updated++;
+      } else {
+        insert.run(...DOCKET_COLS.map(c => v[c]));
+        created++;
+      }
+    }
+    sqliteDb.exec('COMMIT');
+  } catch (e) {
+    try { sqliteDb.exec('ROLLBACK'); } catch (ignored) { /* ignore */ }
+    throw e;
+  }
+  return { inserted: created, updated, total: values.length };
 }
 
 // Map a dockets row to the API shape

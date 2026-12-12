@@ -82,6 +82,15 @@ async function initializePool(pool) {
       if (!/duplicate column/i.test(e.message)) throw e;
     }
   }
+  try {
+    await pool.query(
+      `CREATE INDEX idx_dockets_mobile_docket ON ${DOCKET_TABLE} (mobile(64), docket_no(191))`
+    );
+  } catch (e) {
+    if (!/duplicate key name|already exists/i.test(e.message)) {
+      console.warn('[db] docket index not created:', e.message);
+    }
+  }
   await require('../lib/performance-store').setup(pool);
   await require('../lib/operations').setup(pool);
   await require('../lib/kendra').setup(pool);
@@ -125,8 +134,7 @@ async function getSubmissions() {
   }));
 }
 
-async function upsertDocket(data, rowKey) {
-  const pool = await getPool();
+function docketValues(data, rowKey) {
   const mobile = normalizePhone(data.mobile);
   const docketNo = String(data.docket_no || '').trim();
   const storeCode = String(data.organization || '').trim();
@@ -138,7 +146,7 @@ async function upsertDocket(data, rowKey) {
         ? 'STORE-' + storeCode.toLowerCase() + (rowKey ? '-' + rowKey : '')
         : '');
   if (!mobile && !docketNo && !storeCode) return null;
-  const values = {
+  return {
     mobile,
     docket_no: key,
     courier: String(data.courier || '').trim(),
@@ -150,9 +158,15 @@ async function upsertDocket(data, rowKey) {
     boxes: String(data.boxes || '').trim(),
     store_owner: String(data.store_owner || '').trim(),
   };
+}
+
+async function upsertDocket(data, rowKey) {
+  const pool = await getPool();
+  const values = docketValues(data, rowKey);
+  if (!values) return null;
   const [rows] = await pool.query(`SELECT id FROM ${DOCKET_TABLE} WHERE mobile=? AND docket_no=?`, [
-    mobile,
-    key,
+    values.mobile,
+    values.docket_no,
   ]);
   if (rows.length) {
     await pool.query(
@@ -176,6 +190,62 @@ async function upsertDocket(data, rowKey) {
     DOCKET_COLS.map((c) => values[c])
   );
   return res.insertId;
+}
+
+// Import many dockets quickly: load them into a temporary table, update matches,
+// then insert the rest in one statement. Avoids two round-trips per row.
+async function bulkUpsertDockets(entries) {
+  const pool = await getPool();
+  const byKey = new Map();
+  for (const entry of entries || []) {
+    const values = docketValues(entry.data || entry.mapped, entry.rowKey || entry.rowNum);
+    if (values) byKey.set(values.mobile + '\u0000' + values.docket_no, values);
+  }
+  const values = Array.from(byKey.values());
+  if (!values.length) return { inserted: 0, updated: 0 };
+  const conn = await pool.getConnection();
+  try {
+    await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import');
+    await conn.query(`CREATE TEMPORARY TABLE dockets_import LIKE ${DOCKET_TABLE}`);
+    const CHUNK = 400;
+    for (let i = 0; i < values.length; i += CHUNK) {
+      const chunk = values.slice(i, i + CHUNK);
+      const placeholders = chunk.map(() => `(${DOCKET_COLS.map(() => '?').join(',')})`).join(',');
+      await conn.query(
+        `INSERT INTO dockets_import (${DOCKET_COLS.join(',')}) VALUES ${placeholders}`,
+        chunk.flatMap((v) => DOCKET_COLS.map((c) => v[c]))
+      );
+    }
+    const updateCols = DOCKET_COLS.filter((c) => c !== 'mobile' && c !== 'docket_no');
+    await conn.query(
+      `UPDATE ${DOCKET_TABLE} d
+         JOIN dockets_import t ON d.mobile = t.mobile AND d.docket_no = t.docket_no
+         SET ${updateCols.map((c) => `d.${c} = t.${c}`).join(', ')}`
+    );
+    const [[matched]] = await conn.query(
+      `SELECT COUNT(*) AS c FROM dockets_import t
+         JOIN ${DOCKET_TABLE} d ON d.mobile = t.mobile AND d.docket_no = t.docket_no`
+    );
+    await conn.query(
+      `DELETE t FROM dockets_import t
+         JOIN ${DOCKET_TABLE} d ON d.mobile = t.mobile AND d.docket_no = t.docket_no`
+    );
+    const [ins] = await conn.query(
+      `INSERT INTO ${DOCKET_TABLE} (${DOCKET_COLS.join(',')})
+       SELECT ${DOCKET_COLS.map((c) => `t.${c}`).join(', ')} FROM dockets_import t`
+    );
+    await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import');
+    return { inserted: ins.affectedRows || 0, updated: Number(matched && matched.c) || 0 };
+  } catch (e) {
+    try {
+      await conn.query('DROP TEMPORARY TABLE IF EXISTS dockets_import');
+    } catch (ignored) {
+      /* ignore cleanup failure */
+    }
+    throw e;
+  } finally {
+    conn.release();
+  }
 }
 
 function toDocket(r) {
@@ -322,6 +392,7 @@ module.exports = {
   getSubmissions,
   normalizePhone,
   upsertDocket,
+  bulkUpsertDockets,
   getDocketsByPhone,
   getDocketsByStore,
   getStoreDispatches,

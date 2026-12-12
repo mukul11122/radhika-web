@@ -493,23 +493,36 @@ app.post('/api/courier/dockets/upload', authCourier, upload.single('file'), asyn
         continue;
       }
       seenKeys.add(key);
-      rowsToImport.push({ mapped, rowNum: r });
+      rowsToImport.push({ data: mapped, rowKey: r });
     }
-    await mapLimit(rowsToImport, 6, async ({ mapped, rowNum }) => {
-      try {
-        await db.upsertDocket(mapped, rowNum);
-        inserted++;
-      } catch (rowErr) {
-        errors++;
-      }
-    });
+    let created = 0,
+      updated = 0;
+    try {
+      const result = await db.bulkUpsertDockets(rowsToImport);
+      created = result.inserted;
+      updated = result.updated;
+      inserted = created + updated;
+    } catch (bulkErr) {
+      console.error('Bulk docket import failed, falling back to row-by-row:', bulkErr);
+      await mapLimit(rowsToImport, 6, async ({ data, rowKey }) => {
+        try {
+          await db.upsertDocket(data, rowKey);
+          inserted++;
+          created++;
+        } catch (rowErr) {
+          errors++;
+        }
+      });
+    }
     res.json({
       ok: true,
       inserted,
+      created,
+      updated,
       skipped,
       errors,
       sheet: sheet.name,
-      message: `Imported ${inserted} docket(s) from "${sheet.name}", skipped ${skipped} row(s)${errors ? ', ' + errors + ' row(s) with errors' : ''}.`,
+      message: `Imported ${inserted} docket(s) from "${sheet.name}"${updated ? ` (${created} new, ${updated} updated)` : ''}, skipped ${skipped} row(s)${errors ? ', ' + errors + ' row(s) with errors' : ''}.`,
     });
   } catch (err) {
     console.error(err);

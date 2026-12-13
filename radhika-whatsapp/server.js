@@ -182,7 +182,7 @@ async function sendText(to, body) {
 const MAIN_MENU_SERVICES = [
   { id: 'menu_stock_list', title: 'Stock List', description: 'Download the latest stock spreadsheet' },
   { id: 'menu_top_400', title: 'Top 400 Product List', description: 'Download the Top 400 products in Excel' },
-  { id: 'menu_new_stock', title: 'New Stock Available', description: 'View the latest New Stock list and Excel' },
+  { id: 'menu_new_stock', title: 'Upcoming Or New Stock', description: 'Upcoming Or New Stock Added List with Excel' },
   { id: 'menu_short_expiry', title: 'Short Expiry', description: 'Choose expiry period from 1 to 12 months' },
   { id: 'menu_search_medicine', title: 'Search Medicine', description: 'Search by medicine name or drug code' },
   { id: 'menu_track_dispatch', title: 'Track Dispatch', description: 'Find the latest dispatch by store code' },
@@ -209,7 +209,7 @@ async function sendInteractiveMenu(to, batchList) {
           text: [
             `Welcome to ${config.business?.name || 'Radhika Agencies'}! How can we help?`,
             '',
-            ...MAIN_MENU_SERVICES.map(({ title }, index) => `${index + 1}. ${title}`),
+            ...MAIN_MENU_SERVICES.map(({ id, title }, index) => `${index + 1}. ${id === 'menu_new_stock' ? 'Upcoming Or New Stock Added List' : title}`),
             '',
             'Tap View Options or reply with a number. Example: Press 1'
           ].join('\n')
@@ -591,6 +591,8 @@ function isNewStockCommand(value) {
 }
 
 const serviceKeywords = new Map([
+  ['upcoming or new stock added list', 'menu_new_stock'],
+  ['upcoming or new stock', 'menu_new_stock'],
   ['short expiry', 'menu_short_expiry'],
   ['search medicine', 'menu_search_medicine'],
   ['track dispatch', 'menu_track_dispatch'],
@@ -690,42 +692,40 @@ function shortExpiryMessages(rows, months = 3, maxItems = 20) {
 
 const SESSION_TIMEOUT_MS = 1 * 60 * 1000;
 const activeUserSessions = new Map();
-const sessionGoodbyeTimers = new Map();
-
-function sessionGoodbye() {
-  return 'Thank you for visiting. Send Hi, Hey, Hello or Hlo to start a new chat.';
-}
+const sessionExpiryTimers = new Map();
 
 function isSessionActivationCommand(value) {
-  return ['hi', 'hii', 'hiii', 'hey', 'hello', 'hlo'].includes(
-    cleanSearchTerm(value).toLowerCase()
-  );
+  const greeting = cleanSearchTerm(value).toLowerCase()
+    .replace(/[\s\p{P}\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+$/u, '');
+  return [
+    'hi', 'hii', 'hiii', 'hiiiii', 'hy', 'hye', 'hyy', 'hey', 'heyy', 'hello', 'helloo', 'hlo',
+    'namaste', 'namaskar', 'नमस्ते', 'नमस्कार', 'good morning', 'good afternoon', 'good evening', 'gm',
+    'hello ji', 'namaste ji', 'नमस्ते जी', 'नमस्कार जी', 'हेलो', 'हाय', 'ram ram', 'राम राम',
+    'hello sir', 'hi sir', "hello ma'am", 'hello ma’am',
+    'jai shri ram', 'जय श्री राम', 'radhe radhe', 'राधे राधे',
+    'sat sri akal', 'सत श्री अकाल', 'pranam', 'प्रणाम',
+    'start', 'main menu', 'options', 'open menu', 'show menu', 'मेनू', 'menu dikhao', 'मेनू दिखाओ'
+  ].includes(greeting);
 }
 
-function clearSessionGoodbyeTimer(from) {
+function clearSessionExpiryTimer(from) {
   const sessionKey = senderPhoneId() + ':' + from;
-  const timer = sessionGoodbyeTimers.get(sessionKey);
+  const timer = sessionExpiryTimers.get(sessionKey);
   if (timer) clearTimeout(timer);
-  sessionGoodbyeTimers.delete(sessionKey);
+  sessionExpiryTimers.delete(sessionKey);
 }
 
-function scheduleSessionGoodbye(from) {
+function scheduleSessionExpiry(from, session) {
   const sessionKey = senderPhoneId() + ':' + from;
-  clearSessionGoodbyeTimer(from);
+  if (activeUserSessions.get(sessionKey) !== session) return;
+  clearSessionExpiryTimer(from);
 
-  const timer = setTimeout(async () => {
-    activeUserSessions.delete(sessionKey);
-    sessionGoodbyeTimers.delete(sessionKey);
-
-    try {
-      await sendText(from, sessionGoodbye());
-      console.log(`Session closed after inactivity for ${from.slice(-4).padStart(from.length, '*')}.`);
-    } catch (error) {
-      console.error('Automatic goodbye failed:', error.message);
-    }
+  const timer = setTimeout(() => {
+    if (activeUserSessions.get(sessionKey) === session) activeUserSessions.delete(sessionKey);
+    sessionExpiryTimers.delete(sessionKey);
   }, SESSION_TIMEOUT_MS);
 
-  sessionGoodbyeTimers.set(sessionKey, timer);
+  sessionExpiryTimers.set(sessionKey, timer);
   timer.unref();
 }
 
@@ -739,11 +739,11 @@ function openOrTouchSession(from, text, explicitService) {
   if (!isActive && !explicitService && !isSessionActivationCommand(text)
       && !isShortExpiryCommand(text)) {
     activeUserSessions.delete(sessionKey);
-    clearSessionGoodbyeTimer(from);
+    clearSessionExpiryTimer(from);
     return false;
   }
 
-  clearSessionGoodbyeTimer(from);
+  clearSessionExpiryTimer(from);
   const session = { time: now };
   activeUserSessions.set(sessionKey, session);
   return session;
@@ -822,7 +822,7 @@ async function createInventoryWorkbook(rows, title, newStock = false) {
   if (!newStock) {
     sheet.getColumn('expiryDate').numFmt = 'dd-mmm-yyyy';
     sheet.getColumn('availableQty').numFmt = '#,##0.00';
-    sheet.getColumn('mrp').numFmt = '"â‚¹"#,##0.00';
+    sheet.getColumn('mrp').numFmt = '#,##0.00';
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: sheet.rowCount, column: sheet.columnCount } };
 
@@ -1044,7 +1044,7 @@ async function handleIncomingMessages(change) {
         await sendText(message.from, cancel
           ? `Stock alert cancelled for drug code ${code}.`
           : `Stock alert enabled for drug code ${code}. We will notify you when this code is newly added to the stock list. To cancel, send STOP ALERT ${code}.`);
-        if (session) scheduleSessionGoodbye(message.from);
+        if (session) scheduleSessionExpiry(message.from, session);
         continue;
       }
       const storeCommand = message.type === 'text'
@@ -1054,7 +1054,7 @@ async function handleIncomingMessages(change) {
         const code = storeCommand[1];
         const dispatch = await latestDispatchReply(code);
         await sendStockText(message.from, dispatch || `No dispatch records found for store ${code}.`);
-        if (session) scheduleSessionGoodbye(message.from);
+        if (session) scheduleSessionExpiry(message.from, session);
         continue;
       }
       if (!session) {
@@ -1181,7 +1181,7 @@ async function handleIncomingMessages(change) {
       }
       if (activeUserSessions.get(sessionKey) === session) {
         session.time = Date.now();
-        scheduleSessionGoodbye(message.from);
+        scheduleSessionExpiry(message.from, session);
       }
     } catch (error) {
       if (activeUserSessions.get(sessionKey) === session) activeUserSessions.delete(sessionKey);
@@ -1271,7 +1271,7 @@ function start() {
   });
 
   const shutdown = () => {
-    for (const timer of sessionGoodbyeTimers.values()) clearTimeout(timer);
+    for (const timer of sessionExpiryTimers.values()) clearTimeout(timer);
     server.close(() => {
       process.exitCode = 0;
     });

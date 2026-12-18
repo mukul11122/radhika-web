@@ -39,9 +39,9 @@
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '');
-    let header = -1,
-      code = -1,
-      qty = -1;
+    let header = 0,
+      code = 0,
+      qty = 1;
     for (let i = 0; i < Math.min(20, rows.length); i++) {
       const cells = rows[i].map(key),
         c = cells.findIndex((v) => ['dc', 'drugcode'].includes(v)),
@@ -49,6 +49,10 @@
           ['orderqty', 'orderquantity', 'qrderqty', 'requiredqty']
             .map((alias) => cells.indexOf(alias))
             .find((index) => index >= 0) ?? -1;
+      if (i <= 1 && c === 0 && ['qty', 'quantity'].includes(cells[1])) {
+        header = i;
+        break;
+      }
       if (c >= 0 && q >= 0) {
         header = i;
         code = c;
@@ -56,10 +60,6 @@
         break;
       }
     }
-    if (header < 0)
-      throw Error(
-        'Required columns: DC and Order QTY. Fill Order QTY in the downloaded stock Excel.'
-      );
     const totals = new Map();
     for (let i = header + 1; i < rows.length; i++) {
       const raw = String(rows[i][qty] ?? '').trim();
@@ -75,6 +75,21 @@
     }
     if (!totals.size) throw Error('No order quantities found. Fill the Order QTY column first.');
     return [...totals].map(([code, quantity]) => ({ code, quantity }));
+  }
+  function legacyRows(xlsx, data) {
+    const workbook = xlsx.read(data, { sheets: 0, cellFormula: true });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) throw Error('The Excel file has no worksheet.');
+    if (!sheet['!ref']) return [];
+    const range = xlsx.utils.decode_range(sheet['!ref']);
+    range.s = { r: 0, c: 0 };
+    const rows = xlsx.utils.sheet_to_json(sheet, { header: 1, range, blankrows: true });
+    for (const [address, cell] of Object.entries(sheet)) {
+      if (!cell.f && !cell.F) continue;
+      const { r, c } = xlsx.utils.decode_cell(address);
+      rows[r][c] = 'INVALID FORMULA';
+    }
+    return rows;
   }
   function allocate(items, records, compare) {
     const result = {};
@@ -129,5 +144,5 @@
     }
     return { quantities, warnings, unavailableItems };
   }
-  return { csv, parse, allocate, repeat };
+  return { csv, parse, legacyRows, allocate, repeat };
 });

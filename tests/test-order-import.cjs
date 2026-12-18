@@ -61,12 +61,16 @@ const { compare } = require('../js/stock-grouping');
   assert.deepEqual(items, [{ code: '1', quantity: 10 }]);
   assert.deepEqual(Import.allocate(items, records, compare), { early: 5, later: 5 });
   assert.throws(() => Import.allocate([{ code: '1', quantity: 16 }], records, compare));
-  assert.throws(() =>
-    Import.parse([
-      ['DC', 'QTY'],
-      ['1', 10],
-    ])
-  );
+  const xlsx = require('../js/vendor/sheetjs-0.20.3.min');
+  for (const header of [[], ['DC', 'QTY'], ['DC', 'Quantity'], ['Drug Code', 'QTY'], ['Drug Code', 'Quantity']]) {
+    const sample = [header, ['001', 5], ['001', 2]];
+    const expected = [{ code: '001', quantity: 7 }];
+    assert.deepEqual(Import.parse(sample), expected);
+    const legacy = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(legacy, xlsx.utils.aoa_to_sheet(sample), 'Order');
+    assert.deepEqual(Import.parse(Import.legacyRows(xlsx, xlsx.write(legacy, { bookType: 'biff8', type: 'buffer' }))), expected);
+  }
+  assert.deepEqual(Import.parse(Import.csv('\r\n001,7\r\n')), [{ code: '001', quantity: 7 }]);
   assert.throws(() =>
     Import.parse([
       ['DC', 'Order QTY'],

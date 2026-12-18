@@ -84,7 +84,6 @@
     page = 1;
     $('all-stock-tab').setAttribute('aria-pressed', String(!showTop400));
     $('top-400-tab').setAttribute('aria-pressed', String(showTop400));
-    $('inventory-label').textContent = showTop400 ? 'Top 400 List' : 'Available stock';
     if (!showTop400 || top400Catalog || top400Loading) {
       render();
       return;
@@ -178,14 +177,29 @@
     return '<small class="row-estimate">' + status + ' &middot; Total QTY ' + total.toLocaleString("en-IN") + "</small>";
   }
 
+  function renderStockPrices(prices) {
+    return prices.map((price, index) => {
+      const amount = price == null ? "—" : money(price);
+      const separator = index < prices.length - 1 ? " /" : "";
+      return `<span>${amount}${separator}</span>`;
+    }).join(" ");
+  }
+
+  function renderBatchList(batchList) {
+    const batches = batchList.split(/,\s*/);
+    return batches.map((batch, index) => {
+      const separator = index < batches.length - 1 ? "," : "";
+      return `<span>${esc(batch)}${separator}</span>`;
+    }).join(" ");
+  }
   function render() {
     $('stock-excel').disabled = loading || exporting || !!stockError || !exportableRows().length;
-    $('order-import').disabled = loading || exporting || submitting || !!stockError || !records.length;
+    $('order-import').disabled =
+      loading || exporting || submitting || !!stockError || !records.length;
     const listLoading = showTop400 && top400Loading;
     document.querySelector('.stock-table-wrap').setAttribute('aria-busy', String(loading || listLoading));
     if (loading || listLoading || stockError || (showTop400 && top400Error)) {
       const error = stockError || (showTop400 ? top400Error : '');
-      $('record-count').textContent = error ? '' : '…';
       $('result-summary').textContent = error;
       if (loading) $('stock-updated').textContent = 'Loading…';
       $('stock-rows').innerHTML = error ? '' :
@@ -201,7 +215,6 @@
       pages = Math.max(1, Math.ceil(rows.length / size));
     page = Math.min(page, pages);
     const start = (page - 1) * size;
-    $('record-count').textContent = showTop400 ? (top400Catalog?.size ?? '') : records.length;
     $('result-summary').textContent = rows.length
       ? `Showing ${start + 1}–${Math.min(start + size, rows.length)} of ${rows.length} stock records`
       : records.length
@@ -218,7 +231,7 @@
           (r) => r.outOfStock
             ? `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}${stockCoverage(0)}</td><td>—</td><td>Unavailable</td><td>—</td><td>—</td><td>—</td><td>0</td><td>—</td><td>—</td></tr>`
             :
-            `<tr><td>${esc(r.code)}</td><td><span>${esc(r.name)}</span>${stockCoverage(stockTotals.get(String(r.code).trim()))}</td><td>${esc(r.uom)}</td><td><div class="qty-control"><button type="button" data-qty-step="-1" aria-label="Decrease quantity for ${esc(r.name)}">−</button><input type="number" min="0" max="${r.available}" step="1" data-qty="${r.id}" value="${quantities[r.id] || ''}" placeholder="0" aria-label="Quantity for ${esc(r.name)}"><button type="button" data-qty-step="1" aria-label="Increase quantity for ${esc(r.name)}">+</button></div><small class="row-estimate" data-row-estimate="${r.id}" aria-live="polite">${quantities[r.id] ? (StockGrouping.total(r, quantities[r.id]) == null ? 'Confirm price' : 'Est. ' + money(StockGrouping.total(r, quantities[r.id]))) : ''}</small></td><td><button class="heart ${favourites.has(r.id) ? 'saved' : ''}" data-fav="${r.id}" aria-label="Favourite ${esc(r.name)}" aria-pressed="${favourites.has(r.id)}">${favourites.has(r.id) ? '♥' : '♡'}</button></td><td>${esc(r.batch)}</td><td>${esc(r.expiry)}</td><td><span class="quantity-pill">${r.available.toLocaleString('en-IN')}</span></td><td>${r.salesRateValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td><td>${r.mrpValues.map((v) => (v == null ? '—' : money(v))).join(' / ')}</td></tr>`
+            `<tr><td>${esc(r.code)}</td><td><span>${esc(r.name)}</span>${stockCoverage(stockTotals.get(String(r.code).trim()))}</td><td>${esc(r.uom)}</td><td><div class="qty-control"><button type="button" data-qty-step="-1" aria-label="Decrease quantity for ${esc(r.name)}">−</button><input type="number" min="0" max="${r.available}" step="1" data-qty="${r.id}" value="${quantities[r.id] || ''}" placeholder="0" aria-label="Quantity for ${esc(r.name)}"><button type="button" data-qty-step="1" aria-label="Increase quantity for ${esc(r.name)}">+</button></div><small class="row-estimate" data-row-estimate="${r.id}" aria-live="polite">${quantities[r.id] ? (StockGrouping.total(r, quantities[r.id]) == null ? 'Confirm price' : 'Est. ' + money(StockGrouping.total(r, quantities[r.id]))) : ''}</small></td><td><button class="heart ${favourites.has(r.id) ? 'saved' : ''}" data-fav="${r.id}" aria-label="Favourite ${esc(r.name)}" aria-pressed="${favourites.has(r.id)}">${favourites.has(r.id) ? '♥' : '♡'}</button></td><td><div class="stock-batch-list">${renderBatchList(r.batch)}</div></td><td>${esc(r.expiry)}</td><td><span class="quantity-pill">${r.available.toLocaleString('en-IN')}</span></td><td><div class="stock-price-list">${renderStockPrices(r.salesRateValues)}</div></td><td><div class="stock-price-list">${renderStockPrices(r.mrpValues)}</div></td></tr>`
         )
         .join('') || emptyStockMessage();
     const labels = [
@@ -324,7 +337,11 @@
     });
     syncProfileSummary();
     const list = selected();
-    $('cart-count').textContent = list.length;
+    const count = $('cart-count');
+    count.textContent = list.length;
+    count.hidden = list.length === 0;
+    $('cart-open-label').hidden = count.hidden;
+    $('cart-open').setAttribute('aria-description', `${list.length} selected ${list.length === 1 ? 'item' : 'items'}`);
     $('cart-items').innerHTML =
       list
         .map(
@@ -745,7 +762,6 @@
     exporting = true;
     const button = $('stock-excel');
     button.disabled = true;
-    button.textContent = 'Preparing Excel…';
     button.setAttribute('aria-busy', 'true');
     try {
       await loadExcel();
@@ -771,11 +787,23 @@
       alert(e.message || 'Excel download failed. Please try again.');
     } finally {
       exporting = false;
-      button.textContent = '↓ Download Excel';
       button.setAttribute('aria-busy', 'false');
       button.disabled = loading || !!stockError || !exportableRows().length;
     }
   };
+  function loadLegacyExcel() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'js/vendor/sheetjs-0.20.3.min.js';
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(Error('The XLS reader could not be loaded. Please try again.'));
+      };
+      document.head.append(script);
+    });
+  }
   $('order-import').onclick = () => {
     if (!loading && !submitting) $('order-import-file').click();
   };
@@ -785,15 +813,19 @@
     if (!file) return;
     const button = $('order-import');
     button.disabled = true;
-    button.textContent = 'Reading order file…';
+    button.setAttribute('aria-busy', 'true');
     try {
-      if (file.size > 20 * 1024 * 1024 || !/\.(xlsx|csv)$/i.test(file.name))
-        throw Error('Choose an .xlsx or CSV order file up to 20 MB.');
+      if (file.size > 20 * 1024 * 1024 || !/\.(xlsx|xls|csv)$/i.test(file.name))
+        throw Error('Choose an .xlsx, .xls or .csv order file up to 20 MB.');
       let rows;
       const fileBuffer = await file.arrayBuffer();
       const signature = new Uint8Array(fileBuffer, 0, Math.min(4, fileBuffer.byteLength));
       const isWorkbook = signature[0] === 0x50 && signature[1] === 0x4b;
       if (!isWorkbook && /\.csv$/i.test(file.name)) rows = StockOrderImport.csv(await file.text());
+      else if (!isWorkbook && /\.xls$/i.test(file.name)) {
+        await loadLegacyExcel();
+        rows = StockOrderImport.legacyRows(window.XLSX, fileBuffer);
+      }
       else {
         await loadExcel();
         const book = new window.ExcelJS.Workbook();
@@ -844,7 +876,7 @@
     } catch (e) {
       alert(e.message || 'Order file could not be read. Your existing order list was kept.');
     } finally {
-      button.textContent = '↑ Upload Order Excel / CSV';
+      button.removeAttribute('aria-busy');
       button.disabled = loading || submitting || !records.length;
       $('order-import-file').value = '';
     }

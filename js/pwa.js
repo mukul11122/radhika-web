@@ -12,8 +12,8 @@
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const stockButton = document.getElementById('stock-app-install');
-  if (stockButton) {
+  const stockButtons = document.querySelectorAll('[data-stock-install]');
+  if (stockButtons.length) {
     const dialog = document.getElementById('stock-app-popup');
     const instructions = document.getElementById('stock-app-instructions');
     const confirm = document.getElementById('stock-app-confirm');
@@ -43,8 +43,10 @@
       }
     }
 
-    stockButton.hidden = standalone();
-    stockButton.onclick = showInstallOffer;
+    for (const button of stockButtons) {
+      button.hidden = standalone();
+      button.addEventListener('click', showInstallOffer);
+    }
     document.getElementById('stock-app-copy').onclick = async () => {
       try {
         await navigator.clipboard.writeText(shareLink.href);
@@ -61,7 +63,7 @@
     });
     window.addEventListener('appinstalled', () => {
       installEvent = null;
-      stockButton.hidden = true;
+      for (const button of stockButtons) button.hidden = true;
       if (dialog.open) dialog.close();
     });
     confirm.onclick = async () => {

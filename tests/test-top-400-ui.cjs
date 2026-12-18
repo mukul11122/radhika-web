@@ -42,9 +42,10 @@ async function main() {
     assert.equal(await stockRows.getByText(/Low stock.*Total QTY 24/).count(), 1);
     await page.locator('#clear-search').click();
 
+    await page.getByRole('button', { name: 'Stock menu' }).click();
     await page.getByRole('button', { name: 'Top 400 List' }).click();
     const availableRows = stockRows.filter({ hasText: available.name });
-    await page.locator('#record-count').getByText('400', { exact: true }).waitFor();
+    await page.locator('#result-summary').getByText(/of 401 stock records/).waitFor();
     assert.equal(await availableRows.count(), 2);
     assert.equal(await availableRows.getByText(/Low stock.*Total QTY 24/).count(), 2);
     assert.equal(await stockRows.getByText(stockOnly.name, { exact: true }).count(), 0);

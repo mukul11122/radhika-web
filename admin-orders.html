@@ -50,25 +50,26 @@
       </section>
       <div id="panel" hidden>
         <nav class="admin-tabs" aria-label="Admin sections">
-          <button type="button" data-admin-view="dashboard" aria-pressed="true">Dashboard</button
-          ><button type="button" data-admin-view="orders" aria-pressed="false">Orders</button
-          ><button type="button" data-admin-view="priority" aria-pressed="false">Order Priority Online</button
-          ><button type="button" data-admin-view="docket-priority" aria-pressed="false">Order Priority By Docket</button
-          ><button type="button" data-admin-view="dispatch-report" aria-pressed="false">Dispatch Performance</button
-          ><button type="button" data-admin-view="employee-workload" aria-pressed="false">Employee Workload</button
-          ><button type="button" data-admin-view="reorder" aria-pressed="false">Reorder Suggestions</button
-          ><button type="button" data-admin-view="shortages" aria-pressed="false">Recurring Shortages</button
-          ><button type="button" data-admin-view="customer-history" aria-pressed="false">Customer History</button
-          ><button type="button" data-admin-view="exports" aria-pressed="false">Exports</button
-          ><button type="button" data-admin-view="alerts" aria-pressed="false">Stock Alerts</button
-          ><button type="button" data-admin-view="operations" aria-pressed="false">
-            Operations &amp; Backups</button
-          ><button type="button" data-admin-view="kendras" aria-pressed="false">
-            Kendra Profiles</button
-          ><button type="button" data-admin-view="demands" aria-pressed="false">Medicine Demand</button
-          ><button type="button" data-admin-view="stock" aria-pressed="false">Manage Stock</button
-          ><button type="button" data-admin-view="new-stock" aria-pressed="false">New Stock</button
-          ><button type="button" data-admin-view="dockets" aria-pressed="false">Docket Records</button><button type="button" data-admin-view="employee-accounts" aria-pressed="false">Employee Accounts</button><button type="button" data-admin-view="employees" aria-pressed="false">Employee Reports</button><a href="stock-upload.html">↑ Upload Stock File</a>
+          <button type="button" data-admin-view="dashboard" aria-pressed="true">Dashboard</button>
+          <button type="button" data-admin-view="orders" aria-pressed="false">Orders</button>
+          <button type="button" data-admin-view="priority" aria-pressed="false">Order Priority Online</button>
+          <button type="button" data-admin-view="docket-priority" aria-pressed="false">Order Priority By Docket</button>
+          <button type="button" data-admin-view="dockets" aria-pressed="false">Docket Records</button>
+          <button type="button" data-admin-view="dispatch-report" aria-pressed="false">Dispatch Performance</button>
+          <button type="button" data-admin-view="stock" aria-pressed="false">Manage Stock</button>
+          <a href="stock-upload.html">↑ Upload Stock File</a>
+          <button type="button" data-admin-view="new-stock" aria-pressed="false">New Stock</button>
+          <button type="button" data-admin-view="alerts" aria-pressed="false">Stock Alerts</button>
+          <button type="button" data-admin-view="reorder" aria-pressed="false">Reorder Suggestions</button>
+          <button type="button" data-admin-view="shortages" aria-pressed="false">Recurring Shortages</button>
+          <button type="button" data-admin-view="demands" aria-pressed="false">Medicine Demand</button>
+          <button type="button" data-admin-view="kendras" aria-pressed="false">Kendra Profiles</button>
+          <button type="button" data-admin-view="customer-history" aria-pressed="false">Customer History</button>
+          <button type="button" data-admin-view="employees" aria-pressed="false">Employee Reports</button>
+          <button type="button" data-admin-view="employee-workload" aria-pressed="false">Employee Workload</button>
+          <button type="button" data-admin-view="employee-accounts" aria-pressed="false">Employee Accounts</button>
+          <button type="button" data-admin-view="exports" aria-pressed="false">Exports</button>
+          <button type="button" data-admin-view="operations" aria-pressed="false">Operations &amp; Backups</button>
         </nav>
         <div id="admin-notifications" class="admin-notifications" aria-label="Admin notifications" hidden><strong>Alerts</strong><button type="button" data-notification="new">New orders: <span>—</span></button><button type="button" data-notification="low">Low stock: <span>—</span></button><button type="button" data-notification="pending">Pending dispatch: <span>—</span></button><button type="button" data-notification="reminder" class="pending-reminder">Pending 24+ hours: <span>—</span></button><small id="notification-message" role="status"></small></div>
         <section id="admin-view-dispatch-report" aria-label="Dispatch performance" hidden><section class="insights-card"><p class="priority-eyebrow">DISPATCH</p><h2>Dispatch performance</h2><p class="repeat-note">Orders dispatched in the selected period · on time within 24 hours of order placement · India time, week starts Monday.</p><div class="priority-toolbar"><div class="priority-periods"><button type="button" data-dispatch-period="weekly" aria-pressed="true">This week</button><button type="button" data-dispatch-period="monthly" aria-pressed="false">This month</button></div><button type="button" id="dispatch-refresh">Refresh</button></div><p id="dispatch-message" role="status"></p><div id="dispatch-summary" class="dispatch-summary"></div><div id="dispatch-results"></div><div class="docket-record-paging"><label>Rows per page<select id="dispatch-size"><option selected>10</option><option>20</option><option>50</option><option>100</option><option>200</option></select></label><button type="button" id="dispatch-prev">← Previous</button><span id="dispatch-page"></span><button type="button" id="dispatch-next">Next →</button></div></section></section>

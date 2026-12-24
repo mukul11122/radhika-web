@@ -139,11 +139,11 @@ document.addEventListener('DOMContentLoaded', function () {
             y = dispatchTime(b.dispatchDate);
           return x === y ? 0 : x > y ? -1 : 1;
         });
+        // Customers see only their latest docket. Same-day ties keep the API order,
+        // which puts the most recently added docket first.
         results.innerHTML =
-          '<div class="docket-results-heading"><h3>Found ' +
-          dockets.length +
-          ' docket(s)</h3><span>Latest dispatch first</span></div><div class="docket-grid">' +
-          dockets.map(docketCard).join('') +
+          '<div class="docket-results-heading"><h3>Your latest docket</h3></div><div class="docket-grid">' +
+          docketCard(dockets[0]) +
           '</div>';
       })
       .catch(function () {

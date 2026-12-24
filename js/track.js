@@ -23,27 +23,18 @@ function dispatchTime(value) {
   }
   return -Infinity;
 }
+function courierName(name) {
+  return String(name || '')
+    .trim()
+    .replace(/[A-Za-z]{4,}/g, function (w) {
+      return w === 'DTDC' ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    });
+}
 function docketCard(d) {
-  var rows = '';
-  function add(label, val, href) {
-    var value = esc(val);
-    if (href)
-      value =
-        '<a href="' +
-        esc(href) +
-        '" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">' +
-        value +
-        '</a>';
-    if (val)
-      rows +=
-        '<div class="drow"><span class="dlabel">' +
-        esc(label) +
-        '</span><span class="dval">' +
-        value +
-        '</span></div>';
-  }
   var dno = String(d.docketNo || '');
-  var title = dno.indexOf('MOB-') !== 0 && dno.indexOf('STORE-') !== 0 ? dno : 'Dispatch details';
+  var hasDocket = !!dno && dno.indexOf('MOB-') !== 0 && dno.indexOf('STORE-') !== 0;
+  var number = String(d.tracking || '').trim() || (hasDocket ? dno : '');
+  var courier = courierName(d.courier);
   var courierLinks = {
     XPINDIA: 'https://tracking.xpindia.in/track-order#/Homepage',
     DELHIVERY: 'https://www.delhivery.com/',
@@ -54,36 +45,68 @@ function docketCard(d) {
   var courierKey = String(d.courier || '')
     .toUpperCase()
     .replace(/\s+/g, '');
-  var courierLink = Object.prototype.hasOwnProperty.call(courierLinks, courierKey)
-    ? courierLinks[courierKey]
-    : null;
-  add('Courier', d.courier, courierLink);
-  add('Tracking / AWB No.', d.tracking);
-  if (d.trackUrl) {
-    rows +=
-      '<div class="drow"><span class="dlabel">Live Tracking</span><span class="dval"><a class="btn btn-primary" style="display:inline-block;padding:6px 14px" href="' +
-      esc(d.trackUrl) +
-      '" target="_blank" rel="noopener">Track Here on ' +
-      esc(d.courier) +
-      '</a></span></div>';
-  }
-  add('Status', d.status);
+  var link =
+    d.trackUrl ||
+    (Object.prototype.hasOwnProperty.call(courierLinks, courierKey) ? courierLinks[courierKey] : '');
 
-  add('Organization / Kendra', d.organization);
-  add('Store Owner', d.storeOwner);
+  var details = '';
+  function add(label, val, wide) {
+    if (val)
+      details +=
+        '<div class="docket-field' +
+        (wide ? ' wide' : '') +
+        '"><dt>' +
+        esc(label) +
+        '</dt><dd>' +
+        esc(val) +
+        '</dd></div>';
+  }
+  add('Courier', courier);
   add('No. of Boxes', d.boxes);
-  add('Items', d.items);
+  add('Store Code', d.organization);
+  add('Store Owner', d.storeOwner);
+  if (d.tracking && d.tracking !== dno) add('Tracking / AWB No.', d.tracking, true);
+  add('Items', d.items, true);
+
+  var live = '';
+  if (link)
+    live =
+      '<div class="docket-live"><a class="docket-live-btn" href="' +
+      esc(link) +
+      '" target="_blank" rel="noopener noreferrer">Track live on ' +
+      esc(courier || 'courier website') +
+      ' <span aria-hidden="true">↗</span></a>' +
+      (number
+        ? '<p>Copy your number, then paste it on the courier’s website.</p>'
+        : '') +
+      '</div>';
+
   return (
-    '<article class="docket-card ' +
+    '<article class="docket-latest ' +
     statusClass(d.status) +
-    '"><div class="docket-tile-heading"><div><span class="docket-caption">Docket / Invoice No.</span><h4>' +
-    esc(title) +
-    '</h4></div><div class="dispatch-badge"><span>Dispatch Date</span><strong>' +
+    '"><header><div><span class="docket-label">Docket / Invoice No.</span><strong class="docket-number">' +
+    esc(hasDocket ? dno : 'Dispatch details') +
+    '</strong>' +
+    (number
+      ? '<button type="button" class="docket-copy" data-copy="' +
+        esc(number) +
+        '">Copy ' +
+        (hasDocket && number !== dno ? 'tracking no.' : 'number') +
+        '</button>'
+      : '') +
+    '</div><div class="docket-date"><span class="docket-label">Dispatched</span><strong>' +
     esc(d.dispatchDate || 'Unavailable') +
-    '</strong></div></div>' +
-    rows +
+    '</strong>' +
+    (d.status ? '<span class="docket-status">' + esc(d.status) + '</span>' : '') +
+    '</div></header>' +
+    live +
+    (details ? '<dl>' + details + '</dl>' : '') +
     '</article>'
   );
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return Promise.reject(new Error('Clipboard unavailable'));
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -91,6 +114,25 @@ document.addEventListener('DOMContentLoaded', function () {
   if (!form) return;
   var msg = form.querySelector('.msg');
   var results = document.getElementById('results');
+
+  results.addEventListener('click', function (e) {
+    var button = e.target.closest('.docket-copy');
+    if (!button) return;
+    var label = button.dataset.label || button.textContent;
+    button.dataset.label = label;
+    copyText(button.dataset.copy)
+      .then(function () {
+        button.textContent = 'Copied ✓';
+      })
+      .catch(function () {
+        button.textContent = 'Press and hold the number to copy';
+      })
+      .finally(function () {
+        setTimeout(function () {
+          button.textContent = label;
+        }, 2500);
+      });
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -142,9 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Customers see only their latest docket. Same-day ties keep the API order,
         // which puts the most recently added docket first.
         results.innerHTML =
-          '<div class="docket-results-heading"><h3>Your latest docket</h3></div><div class="docket-grid">' +
-          docketCard(dockets[0]) +
-          '</div>';
+          '<h3 class="docket-latest-title">Your latest docket</h3>' + docketCard(dockets[0]);
       })
       .catch(function () {
         msg.className = 'msg err';

@@ -1166,3 +1166,145 @@ a.btn[href='stock.html']::before {
     gap: 4px;
   }
 }
+
+/* Latest docket on the Track page. */
+.docket-latest-title,
+.docket-latest {
+  max-width: 640px;
+  margin-inline: auto;
+}
+.docket-latest-title {
+  margin-bottom: 14px;
+  font-size: 22px;
+  color: var(--ink);
+}
+.docket-latest {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.docket-latest header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 22px 24px;
+  background: var(--green-light);
+}
+.docket-label,
+.docket-latest dt {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4a566a;
+}
+.docket-number {
+  display: block;
+  margin: 2px 0 10px;
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--green-dark);
+  overflow-wrap: anywhere;
+}
+.docket-copy {
+  min-height: 40px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green-dark);
+  background: #fff;
+  border: 1px solid #b9c8ea;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.docket-copy:hover {
+  border-color: var(--green);
+}
+.docket-date strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 18px;
+  color: var(--ink);
+}
+.docket-status {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green-dark);
+  background: #fff;
+  border-radius: 999px;
+}
+.docket-latest.ok .docket-status {
+  color: #0f6b45;
+  background: #dff5ea;
+}
+.docket-latest.warn .docket-status {
+  color: #7a4d00;
+  background: #fff0cc;
+}
+.docket-latest.err .docket-status {
+  color: #9b1c15;
+  background: #fde4e2;
+}
+.docket-live {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.docket-live .docket-live-btn,
+.docket-live .docket-live-btn:visited {
+  display: block;
+  padding: 14px 18px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--green);
+  border-radius: 10px;
+  text-decoration: none;
+}
+.docket-live .docket-live-btn:hover {
+  background: var(--green-dark);
+}
+.docket-live .docket-live-btn:focus-visible,
+.docket-copy:focus-visible {
+  outline: 3px solid #8bafff;
+  outline-offset: 2px;
+}
+.docket-live p {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: #4a566a;
+}
+.docket-latest dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 24px;
+  margin: 0;
+  padding: 22px 24px;
+}
+.docket-latest dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.docket-field.wide {
+  grid-column: 1 / -1;
+}
+@media (max-width: 480px) {
+  .docket-latest header,
+  .docket-live,
+  .docket-latest dl {
+    padding-inline: 16px;
+  }
+  .docket-number {
+    font-size: 24px;
+  }
+}

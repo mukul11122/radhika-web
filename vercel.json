@@ -62,12 +62,5 @@
       "path": "/api/cron/backup",
       "schedule": "0 0 * * *"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "/stock.html",
-      "permanent": false
-    }
   ]
 }

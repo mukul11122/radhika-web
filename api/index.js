@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const multer = require('multer');
 const db = require('./db');
+const trackLimit = require('../lib/track-limit');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -548,7 +549,15 @@ function checkDocketRateLimit(mobile) {
 }
 
 app.get('/api/docket', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
+    // The Track page sends track=1. Admin and My Orders lookups are not counted.
+    let searchesLeft;
+    const overDailyLimit = async () => {
+      if (req.query.track !== '1') return false;
+      searchesLeft = await trackLimit.useSearch(await db.getPool(), req, res);
+      return searchesLeft === null;
+    };
     const phone = String(req.query.phone || '').trim();
     const store = String(req.query.store || '').trim();
     if (!phone && !store)
@@ -564,16 +573,21 @@ app.get('/api/docket', async (req, res) => {
         return res
           .status(429)
           .json({ ok: false, message: 'Too many lookups. Please try again after an hour.' });
+      if (await overDailyLimit())
+        return res.status(429).json({ ok: false, message: trackLimit.MESSAGE });
       dockets = await db.getDocketsByPhone(mobile);
     } else {
       if (!checkDocketRateLimit('s:' + store.toLowerCase()))
         return res
           .status(429)
           .json({ ok: false, message: 'Too many lookups. Please try again after an hour.' });
+      if (await overDailyLimit())
+        return res.status(429).json({ ok: false, message: trackLimit.MESSAGE });
       dockets = await db.getDocketsByStore(store);
     }
     res.json({
       ok: true,
+      searchesLeft,
       found: dockets.length > 0,
       dockets: dockets.map((d) => ({ ...d, trackUrl: courierTrackUrl(d.courier, d.tracking || d.docketNo) })),
     });

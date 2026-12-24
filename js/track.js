@@ -154,8 +154,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     var url = phone
-      ? '/api/docket?phone=' + encodeURIComponent(phone)
-      : '/api/docket?store=' + encodeURIComponent(store);
+      ? '/api/docket?track=1&phone=' + encodeURIComponent(phone)
+      : '/api/docket?track=1&store=' + encodeURIComponent(store);
 
     fetch(url)
       .then(function (r) {
@@ -170,6 +170,16 @@ document.addEventListener('DOMContentLoaded', function () {
           msg.textContent = (res.j && res.j.message) || 'Lookup failed. Please try again.';
           results.innerHTML = '';
           return;
+        }
+        if (typeof res.j.searchesLeft === 'number') {
+          msg.className = 'msg';
+          msg.style.display = 'block';
+          msg.textContent =
+            res.j.searchesLeft === 0
+              ? 'That was your last docket search for today.'
+              : res.j.searchesLeft +
+                (res.j.searchesLeft === 1 ? ' search' : ' searches') +
+                ' left today.';
         }
         if (!res.j.found) {
           results.innerHTML =
